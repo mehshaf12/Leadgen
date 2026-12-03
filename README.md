@@ -1,112 +1,267 @@
-# LeadGen SaaS — B2B Lead Generation & Data Enrichment Platform
+# LeadGen — AI-Powered Business Discovery
 
-A full-stack B2B lead generation platform: Next.js App Router frontend, Prisma/PostgreSQL backend, Auth.js credentials login, and a mock scraping engine that simulates enrichment jobs.
+**Discover businesses. Find opportunities. Turn data into actionable leads.**
 
-## Stack
+LeadGen is a full-stack, AI-powered B2B lead generation and business discovery platform that combines conversational artificial intelligence, automated data collection, intelligent filtering, and centralized lead management into a unified workspace.
 
-- **Frontend:** Next.js 16 (App Router), TypeScript, Tailwind CSS v4, shadcn/ui (hand-installed components)
-- **Data table:** TanStack Table v8 with IntersectionObserver-based infinite scroll
-- **Backend:** Next.js API routes, background-promise job processing (see note below on BullMQ)
-- **Database:** PostgreSQL via Prisma ORM
-- **Auth:** Auth.js (NextAuth v5) — Credentials provider, Prisma Adapter, bcrypt password hashing
+Built for agencies, freelancers, sales teams, and businesses looking to streamline their prospecting workflows.
 
-## Required first step: generate the Prisma Client
+---
 
-This project was built in a sandboxed environment whose network allowlist doesn't include `binaries.prisma.sh`, so the Prisma Client could not be generated there. You must run this locally before anything else will type-check or run:
+## Overview
+
+Traditional lead generation often involves repetitive searches, manual data collection, and scattered spreadsheets.
+
+LeadGen simplifies this process by enabling users to discover businesses, manage prospects, and interact with their lead database through natural language.
+
+The platform combines a conversational AI assistant with a structured scraping engine, persistent job management, and an interactive analytics dashboard.
+
+## Key Features
+
+### Conversational AI Agent
+
+- Natural-language business discovery
+- Context-aware conversations and follow-up requests
+- Persistent conversation history
+- Intelligent intent recognition and tool execution
+- Business category and location interpretation
+- Explicit approval before initiating scraping operations
+
+### Automated Business Discovery
+
+- Google Maps data collection through Apify
+- Location and industry-based searches
+- Business contact information, where available
+- Website, rating, and review information
+- Scraping job status tracking
+- Persistent job recovery and quota management
+
+### Lead Management
+
+- Centralized business database
+- Advanced search and filtering
+- Favorites and saved prospects
+- Interactive business details
+- CSV data export
+- Efficient database pagination
+
+### Analytics Dashboard
+
+- Lead generation statistics
+- Usage and allowance tracking
+- Recent activity
+- Business insights
+- Interactive data visualization
+
+### Administration
+
+- User account management
+- Platform usage monitoring
+- Lead allowance management
+- Account access controls
+
+## Technology Stack
+
+| Layer | Technology |
+|---|---|
+| Frontend | Next.js, React, TypeScript |
+| Styling | Tailwind CSS, shadcn/ui |
+| Animation | Framer Motion, Three.js |
+| Backend | Next.js API Routes |
+| Database | PostgreSQL, Neon |
+| ORM | Prisma |
+| Authentication | Auth.js |
+| Artificial Intelligence | Google Gemini |
+| Data Collection | Apify |
+| Testing | Node.js Test Runner |
+| Version Control | Git, GitHub |
+
+## System Architecture
+
+```mermaid
+flowchart TD
+    U[User] --> F[Next.js Application]
+    F --> A[Authentication and Authorization]
+    A --> B[Backend API Layer]
+    B --> C[Conversational AI Agent]
+    C --> G[Google Gemini]
+    C --> T[Validated Tool Execution]
+    T --> D[(PostgreSQL)]
+    T --> S[Scrape Approval]
+    B --> D
+    S --> J[Persistent Job Management]
+    J --> P[Apify]
+    P --> R[Result Processing]
+    R --> D
+    D --> L[Lead Management Dashboard]
+    M[Scheduled Maintenance] --> J
+```
+
+## Security and Reliability
+
+Security and operational reliability are incorporated into the application architecture.
+
+- Organization-scoped data access
+- Server-side authentication and authorization
+- Database-backed rate limiting
+- Scraping approval and quota enforcement
+- Persistent job state management
+- Worker concurrency protection
+- Scraping recovery and reconciliation
+- Input validation
+- CSV injection protection
+- Performance instrumentation
+- Scheduled maintenance endpoints
+- Application health checks
+
+External AI and scraping operations are subject to provider availability, usage limits, and applicable costs.
+
+## Project Structure
+
+```text
+Leadgen/
+├── app/
+│   ├── api/
+│   ├── admin/
+│   ├── dashboard/
+│   ├── login/
+│   └── register/
+├── components/
+│   ├── auth/
+│   ├── chat/
+│   ├── marketing/
+│   └── ui/
+├── lib/
+│   ├── chat/
+│   ├── scrape/
+│   ├── security/
+│   └── server/
+├── prisma/
+│   ├── migrations/
+│   └── schema.prisma
+├── public/
+├── scripts/
+├── tests/
+└── types/
+```
+
+## Getting Started
+
+### Prerequisites
+
+- Node.js and npm
+- PostgreSQL database
+- Google Gemini API credentials
+- Apify account and API credentials
+
+### 1. Clone the repository
 
 ```bash
-npm install
+git clone https://github.com/mehshaf12/Leadgen.git
+cd Leadgen
+```
+
+### 2. Configure environment variables
+
+Create a local `.env` file using `.env.example` as a reference.
+
+Provide your own database connection string, authentication secret, API credentials, and other required configuration.
+
+Never commit real credentials to version control.
+
+### 3. Install dependencies
+
+```bash
+npm ci
+```
+
+### 4. Initialize the database
+
+For a dedicated development database:
+
+```bash
 npx prisma generate
+npx prisma migrate deploy
 ```
 
-Once that succeeds, the Prisma-related TypeScript errors you'd otherwise see (in `lib/prisma.ts`, `app/api/*` routes referencing `PrismaClient`/`Prisma` namespace) disappear immediately — they aren't code bugs, just the natural state before generation.
+Existing databases should be backed up and their migration status checked before applying migrations.
 
-## Setup
+### 5. Start the application
 
-1. Install dependencies
-   ```bash
-   npm install
-   ```
-
-2. Set up PostgreSQL (local or hosted: Supabase, Neon, Railway, etc.) and update `.env`:
-   ```
-   DATABASE_URL="postgresql://user:password@localhost:5432/leadgen_saas?schema=public"
-   AUTH_SECRET="generate with: openssl rand -base64 32"
-   NEXTAUTH_URL="http://localhost:3000"
-   ```
-
-3. Generate the Prisma Client and run migrations
-   ```bash
-   npx prisma generate
-   npx prisma migrate dev --name init
-   ```
-
-4. Run the dev server
-   ```bash
-   npm run dev
-   ```
-
-5. Visit `http://localhost:3000` — you'll be redirected to `/register` to create your first account (this also creates your `Organization` automatically).
-
-## How the mock scraping engine works
-
-`POST /api/scrape` accepts `{ location, keyword }`, creates a `ScrapeJob` row (`status: PENDING`), then fires `runMockScrapeJob()` without awaiting it — a fire-and-forget background-promise pattern, per the brief's "BullMQ or standard background promises if Redis is unavailable" instruction.
-
-`runMockScrapeJob` (in `lib/mock-scraper.ts`):
-1. Sets the job to `RUNNING`
-2. Sleeps ~10 seconds to simulate scraping latency
-3. Generates 5 synthetic `Business` records (with one `EnrichedContact` each) using local name/address generators — no real external API is called
-4. Persists everything in a single `$transaction`, then marks the job `COMPLETED`
-
-The frontend (`NewScrapeForm`) polls `GET /api/scrape/:jobId` every 1.5s until the job completes, then tells the dashboard to refresh the lead table.
-
-### Swapping in real BullMQ later
-
-The fire-and-forget call site is isolated in `app/api/scrape/route.ts` (search for `void runMockScrapeJob(job.id)`). To move to a real queue:
-1. Stand up Redis and a BullMQ `Queue` + `Worker`.
-2. Replace that line with `await scrapeQueue.add("scrape", { jobId: job.id })`.
-3. Move the body of `runMockScrapeJob` into the BullMQ worker's processor function.
-
-### Serverless deployment note
-
-Fire-and-forget promises that outlive the HTTP response can be killed by serverless platforms (e.g. Vercel) once the response is sent. This works fine with `next start` / a long-running Node process. If you deploy to a serverless target, move to a real queue rather than relying on the background promise.
-
-## Project structure
-
-```
-app/
-  api/
-    auth/
-      [...nextauth]/route.ts   # Auth.js route handler
-      register/route.ts        # Signup: creates User + Organization
-    businesses/route.ts        # Paginated, filterable lead list
-    scrape/
-      route.ts                 # POST — kicks off a mock scrape job
-      [jobId]/route.ts         # GET — poll job status
-  dashboard/
-    layout.tsx                 # Auth-guarded shell + header
-    page.tsx                   # Composes the three zones
-    components/
-      filter-sidebar.tsx       # Zone 1 — rating slider, niche toggles
-      business-table.tsx       # Zone 2 — TanStack Table, infinite scroll
-      business-drawer.tsx      # Zone 3 — Sheet/drawer with lead detail
-      new-scrape-form.tsx      # Triggers + polls a scrape job
-  login/page.tsx
-  register/page.tsx
-auth.ts                        # Auth.js v5 config
-proxy.ts                       # Route protection (Next.js 16's proxy convention)
-lib/
-  prisma.ts                    # Prisma Client singleton
-  mock-scraper.ts              # The mock scraping engine
-  types.ts                     # Shared frontend DTOs
-  utils.ts                     # shadcn's cn() helper
-prisma/schema.prisma           # Full data model
-components/ui/                 # Hand-installed shadcn/ui primitives
+```bash
+npm run dev
 ```
 
-## Notes on choices made while building
+Open `http://localhost:3000` in your browser.
 
-- shadcn/ui components were hand-written, not pulled via the CLI — `ui.shadcn.com` wasn't reachable from the build sandbox. The output is code-identical to what the CLI generates.
-- `middleware.ts` -> `proxy.ts`: Next.js 16 deprecated the `middleware` file convention in favor of `proxy` (nodejs runtime only, no Edge). This project uses the new convention.
-- Auth.js v5 (`next-auth@beta`) was used since the brief referenced "NextAuth.js (Auth.js)" — v5's API (`auth()`, `handlers`, `signIn`/`signOut` from a central `auth.ts`) differs from v4; this is intentional, not a mismatch.
-- JWT session strategy is required for the Credentials provider under Auth.js v5 (no DB-backed session row is created for credentials logins).
+## Testing and Verification
+
+Generate application types and verify TypeScript:
+
+```bash
+npx next typegen
+npx tsc --noEmit
+```
+
+Run the automated test suite in PowerShell:
+
+```powershell
+$tests = @(Get-ChildItem .\tests -Filter '*.test.cjs' | ForEach-Object FullName)
+node --test @tests
+```
+
+Create a production build:
+
+```bash
+npm run build
+```
+
+The project includes regression tests for conversational intelligence, database pagination, security controls, performance instrumentation, and scraping job lifecycle management.
+
+Database integration tests should only be executed against an isolated test database.
+
+## Performance Engineering
+
+LeadGen incorporates several performance-focused architectural decisions:
+
+- Optimized database queries
+- Reduced redundant database operations
+- Efficient cursor-based pagination
+- Deterministic handling of supported AI commands
+- Reduced unnecessary AI provider calls
+- Optimized scraping configuration
+- Database-backed concurrency controls
+- Structured performance measurements
+
+Actual response times depend on database connectivity, provider latency, deployment infrastructure, and workload.
+
+## Deployment
+
+The application supports a Node.js production build:
+
+```bash
+npm run build
+npm run start
+```
+
+Production deployment requires secure environment configuration, database migrations, HTTPS, provider credentials, scheduled scraping recovery, and security maintenance.
+
+Additional operational instructions are available in the project documentation.
+
+## Development Status
+
+The core application, conversational AI agent, scraping infrastructure, performance optimizations, and production-readiness improvements have been implemented.
+
+Production deployment and final live-environment verification are the next milestones.
+
+## Responsible Usage
+
+LeadGen is intended for legitimate business research and prospect discovery. Users are responsible for complying with applicable privacy laws, data protection requirements, and third-party service terms.
+
+## Acknowledgements
+
+Built using the technologies and developer ecosystems provided by Next.js, React, Prisma, Neon, Google Gemini, Apify, and the open-source community.
+
+---
+
+**LeadGen — From business discovery to actionable opportunities.**
