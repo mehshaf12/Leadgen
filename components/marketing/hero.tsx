@@ -264,7 +264,7 @@ export default function Hero({ isAuthenticated = false }: { isAuthenticated?: bo
               className="midnight-primary-button group relative inline-flex min-h-[48px] items-center justify-center overflow-hidden rounded-lg max-w-full px-3.5 py-3 text-[13px] font-semibold transition-transform duration-300 hover:scale-[1.025] active:scale-[0.98] sm:px-7 sm:text-sm"
             >
               <span className="relative z-10 flex items-center gap-2">
-                {isAuthenticated ? "Find businesses" : "Create an account"}
+              Find businesses
                 <svg
                   className="h-3.5 w-3.5 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
                   viewBox="0 0 16 16"
