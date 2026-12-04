@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion, useScroll, useTransform, useSpring, useMotionValue, useMotionTemplate } from "framer-motion";
 import CrystalizedBall from "@/components/marketing/CrystalizedBall";
 import { useLiteLanding } from "./use-lite-landing";
+import { MobileCinematicFallback } from "./mobile-cinematic-fallback";
 import {
   ArrowDownToLine, ArrowRight, Check, ChevronDown,
   Download, Radar, Search, SlidersHorizontal,
@@ -50,6 +51,10 @@ function OrbitalIllustration({ active }: { active: boolean }) {
   const reduced = useReducedMotion();
   const sceneRef = useRef<HTMLDivElement>(null);
   const lite = useLiteLanding();
+  const [rendererReady, setRendererReady] = useState(false);
+  const [mobileGlobeFailed, setMobileGlobeFailed] = useState(false);
+  useEffect(() => { setRendererReady(true); }, []);
+  const failMobileGlobe = useCallback(() => setMobileGlobeFailed(true), []);
   const { scrollYProgress } = useScroll({
     target: sceneRef,
     offset: ["start end", "end start"],
@@ -88,21 +93,26 @@ function OrbitalIllustration({ active }: { active: boolean }) {
         <div className="midnight-orb-aura absolute inset-[5%] rounded-full" />
         <div className="midnight-orb-iris absolute inset-[10%] rounded-full" />
         <div className="midnight-orb-core absolute inset-0">
-          {lite ? <div aria-hidden="true" className="leadgen-lite-orb" /> : <CrystalizedBall
+          {lite && (!rendererReady || reduced || mobileGlobeFailed) ? (
+            rendererReady ? <MobileCinematicFallback kind="globe" reduced={Boolean(reduced)} /> : null
+          ) : <CrystalizedBall
+            mobileSafe={lite}
+            onUnavailable={lite ? failMobileGlobe : undefined}
             preset="abyss"
             color="#41D9FF"
             theme="dark"
             size={0.79}
-            particleCount={lite ? 3500 : 12500}
+            particleCount={lite ? 2800 : 12500}
             dustSpeed={lite ? 0.55 : 1.05}
             speed={lite ? 0.65 : 1.1}
-            interactive={!reduced}
+            interactive={!reduced && !lite}
             hoverStrength={1}
             twinkle={0.85}
             depth={0.85}
             paused={Boolean(reduced)}
-            glow={0.82}
-            flares={0.72}
+            intro={!lite}
+            glow={lite ? .75 : .82}
+            flares={lite ? .55 : .72}
             haze={0.42}
             className="h-full w-full"
           />}

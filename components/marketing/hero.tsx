@@ -12,6 +12,8 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, PointerEvent } from 'react';
 import { setHeroHoldState, useHeroHoldOnly } from '@/lib/hero-interaction';
+import { TOUCH_HOLD_DELAY_MS, movedBeyondHoldSlop } from '@/lib/hero-touch';
+import { useLiteLanding } from './use-lite-landing';
 
 const CURSOR_SIZE = 68;
 const CURSOR_OFFSET = CURSOR_SIZE / 2;
@@ -27,7 +29,7 @@ const REVEAL_STEPS = [
 ];
 
 function isInteractiveTarget(target: EventTarget | null, container: HTMLElement | null = null) {
-  if (!(target instanceof HTMLElement)) return false;
+  if (!(target instanceof Element)) return false;
   const el = target.closest('a, button, input, textarea, select, [role="button"], [data-no-hero-hold]');
   if (!el) return false;
   if (container && el === container) return false;
@@ -42,6 +44,10 @@ const stepContainer = {
 export default function Hero({ isAuthenticated = false }: { isAuthenticated?: boolean } = {}) {
   const sectionRef = useRef<HTMLElement | null>(null);
   const holdStartedRef = useRef(false);
+  const pointerIdRef = useRef<number | null>(null);
+  const touchOriginRef = useRef<{ x: number; y: number } | null>(null);
+  const touchTimerRef = useRef<number | null>(null);
+  const touchHoldRef = useRef(false);
   const keyHeldRef = useRef(false);
   const cursorX = useMotionValue(-200);
   const cursorY = useMotionValue(-200);
@@ -52,6 +58,8 @@ export default function Hero({ isAuthenticated = false }: { isAuthenticated?: bo
   // Only a real press-and-hold opens the walkthrough (not the demo's road boost).
   const isHolding = useHeroHoldOnly();
   const reduceMotion = useReducedMotion();
+  const lite = useLiteLanding();
+  const simpleReveal = reduceMotion || lite;
 
   const orbX = useTransform(smoothX, (value) => value - CURSOR_OFFSET);
   const orbY = useTransform(smoothY, (value) => value - CURSOR_OFFSET);
@@ -76,22 +84,68 @@ export default function Hero({ isAuthenticated = false }: { isAuthenticated?: bo
     return () => window.removeEventListener('pointermove', onMove);
   }, [cursorX, cursorY]);
 
+  // Window-level cancellation also covers leaving the tab and interrupted gestures.
+  const resetHoldRef = useRef<() => void>(() => {});
+  const endHold = (event?: PointerEvent<HTMLElement>) => {
+    if (event && pointerIdRef.current !== event.pointerId) return;
+    if (touchTimerRef.current !== null) window.clearTimeout(touchTimerRef.current);
+    touchTimerRef.current = null;
+    const id = pointerIdRef.current;
+    pointerIdRef.current = null;
+    touchOriginRef.current = null;
+    touchHoldRef.current = false;
+    holdStartedRef.current = false;
+    if (!event) keyHeldRef.current = false;
+    const section = sectionRef.current;
+    if (id !== null && section?.hasPointerCapture(id)) {
+      try { section.releasePointerCapture(id); } catch { /* pointer already ended */ }
+    }
+    if (!keyHeldRef.current) setHeroHoldState(false);
+  };
+  resetHoldRef.current = endHold;
+  useEffect(() => {
+    const reset = () => resetHoldRef.current();
+    const onVisibility = () => { if (document.hidden) reset(); };
+    const onScroll = () => { if (touchOriginRef.current) reset(); };
+    window.addEventListener('blur', reset);
+    window.addEventListener('pagehide', reset);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('blur', reset);
+      window.removeEventListener('pagehide', reset);
+      window.removeEventListener('scroll', onScroll);
+      document.removeEventListener('visibilitychange', onVisibility);
+      reset();
+    };
+  }, []);
+
   const startHold = (event: PointerEvent<HTMLElement>) => {
-    if (event.button !== 0 || event.pointerType === "touch") return; 
-    if (isInteractiveTarget(event.target, event.currentTarget)) {
-      holdStartedRef.current = false;
+    if (event.button !== 0 || !event.isPrimary || pointerIdRef.current !== null) return;
+    if (isInteractiveTarget(event.target, event.currentTarget)) return;
+    const section = event.currentTarget;
+    const id = event.pointerId;
+    pointerIdRef.current = id;
+    if (event.pointerType === 'touch') {
+      touchOriginRef.current = { x: event.clientX, y: event.clientY };
+      // Capture on the stable section, not a child that becomes inert on reveal.
+      section.setPointerCapture(id);
+      touchTimerRef.current = window.setTimeout(() => {
+        touchTimerRef.current = null;
+        if (pointerIdRef.current !== id || !touchOriginRef.current) return;
+        touchHoldRef.current = true;
+        holdStartedRef.current = true;
+        setHeroHoldState(true);
+      }, TOUCH_HOLD_DELAY_MS);
       return;
     }
-    event.currentTarget.setPointerCapture(event.pointerId);
+    section.setPointerCapture(id);
     holdStartedRef.current = true;
     setHeroHoldState(true);
   };
-
-  const endHold = () => {
-    if (!holdStartedRef.current && !keyHeldRef.current) return;
-    holdStartedRef.current = false;
-    keyHeldRef.current = false;
-    setHeroHoldState(false);
+  const moveHold = (event: PointerEvent<HTMLElement>) => {
+    const start = touchOriginRef.current;
+    if (event.pointerId === pointerIdRef.current && start && movedBeyondHoldSlop(event.clientX, event.clientY, start.x, start.y)) endHold(event);
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
@@ -107,7 +161,7 @@ export default function Hero({ isAuthenticated = false }: { isAuthenticated?: bo
     if (event.key !== ' ' && event.key !== 'Enter') return;
     if (!keyHeldRef.current) return;
     keyHeldRef.current = false;
-    setHeroHoldState(false);
+    if (!holdStartedRef.current) setHeroHoldState(false);
   };
 
   const step = REVEAL_STEPS[revealIndex];
@@ -118,12 +172,14 @@ export default function Hero({ isAuthenticated = false }: { isAuthenticated?: bo
       tabIndex={0}
       role="region"
       aria-label="LeadGen product introduction. Hold or press Space or Enter to preview the product walkthrough."
-      className="relative isolate flex min-h-[100svh] items-center overflow-clip px-4 pb-12 pt-24 sm:overflow-clip sm:pt-32 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cyan-200/40 sm:px-6 sm:pb-20 md:px-10 md:pb-28 lg:px-16 select-none touch-pan-y"
-      style={{ WebkitTouchCallout: 'default' }}
+      className="relative isolate flex min-h-[100svh] items-center overflow-clip px-4 pb-16 pt-24 sm:overflow-clip sm:pt-32 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cyan-200/40 sm:px-6 sm:pb-20 md:px-10 md:pb-28 lg:px-16 select-none touch-pan-y"
+      style={{ WebkitTouchCallout: lite ? 'none' : 'default' }}
       onPointerDown={startHold}
+      onPointerMove={moveHold}
       onPointerUp={endHold}
       onPointerCancel={endHold}
-      onLostPointerCapture={endHold}
+      onLostPointerCapture={event => { if (event.target === event.currentTarget) endHold(event); }}
+      onContextMenu={event => { if (pointerIdRef.current !== null && touchOriginRef.current && !isInteractiveTarget(event.target, event.currentTarget)) event.preventDefault(); }}
       onKeyDown={onKeyDown}
       onKeyUp={onKeyUp}
     >
@@ -151,7 +207,7 @@ export default function Hero({ isAuthenticated = false }: { isAuthenticated?: bo
             // Collapse the whole normal-flow hero stack while the cinematic
             // copy is active. Fading alone leaves the headline and CTAs
             // taking up their full height, which pushes the reveal text away.
-            height: isHolding ? 0 : 'auto',
+            height: isHolding && !touchHoldRef.current ? 0 : 'auto',
           }}
           transition={{
             opacity: { duration: reduceMotion ? 0 : 0.22 },
@@ -248,7 +304,7 @@ export default function Hero({ isAuthenticated = false }: { isAuthenticated?: bo
               <div className="mx-auto w-full max-w-5xl text-center">
                 <motion.div
                   variants={{
-                    hidden: { opacity: 0, y: 18, filter: reduceMotion ? 'none' : 'blur(6px)' },
+                    hidden: { opacity: 0, y: 18, filter: simpleReveal ? 'none' : 'blur(6px)' },
                     show: {
                       opacity: 1,
                       y: 0,
@@ -256,7 +312,7 @@ export default function Hero({ isAuthenticated = false }: { isAuthenticated?: bo
                       transition: { duration: 0.5, ease: [0.16, 1, 0.3, 1] },
                     },
                   }}
-                  className="cinematic-glitch text-[10px] font-semibold tracking-[0.45em] text-[#91E9FF] md:text-xs"
+                  className={`${lite ? "" : "cinematic-glitch"} text-[10px] font-semibold tracking-[0.45em] text-[#91E9FF] md:text-xs`}
                 >
                   {step.kicker}
                 </motion.div>
@@ -264,7 +320,7 @@ export default function Hero({ isAuthenticated = false }: { isAuthenticated?: bo
                 {/* UPGRADED: Added cinematic-glitch class, deeper initial blur, and a slight scale-in effect */}
                 <motion.div
                   variants={{
-                    hidden: { opacity: 0, y: 30, scale: 0.95, filter: reduceMotion ? 'none' : 'blur(12px)' },
+                    hidden: { opacity: 0, y: 30, scale: 0.95, filter: simpleReveal ? 'none' : 'blur(12px)' },
                     show: {
                       opacity: 1,
                       y: 0,
@@ -273,7 +329,7 @@ export default function Hero({ isAuthenticated = false }: { isAuthenticated?: bo
                       transition: { duration: 0.7, ease: [0.16, 1, 0.3, 1] },
                     },
                   }}
-                  className="cinematic-glitch font-display mt-5 text-balance text-[clamp(2.5rem,6.2vw,6rem)] font-normal leading-[1.02] text-white"
+                  className={`${lite ? "" : "cinematic-glitch"} font-display mt-5 text-balance text-[clamp(2.5rem,6.2vw,6rem)] font-normal leading-[1.02] text-white`}
                 >
                   {step.title}
                 </motion.div>
@@ -281,7 +337,7 @@ export default function Hero({ isAuthenticated = false }: { isAuthenticated?: bo
                 {/* UPGRADED: Added a sleek blur dissolve for the detail text to match the lens-focus aesthetic */}
                 <motion.div
                   variants={{
-                    hidden: { opacity: 0, y: 20, filter: reduceMotion ? 'none' : 'blur(4px)' },
+                    hidden: { opacity: 0, y: 20, filter: simpleReveal ? 'none' : 'blur(4px)' },
                     show: {
                       opacity: 1,
                       y: 0,
@@ -326,15 +382,16 @@ export default function Hero({ isAuthenticated = false }: { isAuthenticated?: bo
         <motion.div
           animate={{ opacity: isHolding ? 0 : 0.8 }}
           transition={{ duration: 0.3 }}
-          className="pointer-events-none absolute bottom-8 left-1/2 z-10 hidden -translate-x-1/2 md:block"
+          className="pointer-events-none absolute bottom-5 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap md:bottom-8"
         >
-          <div className="flex items-center gap-3 text-[11px] uppercase tracking-[0.2em] text-white/40">
+          <div className="flex items-center gap-3 text-[10px] uppercase tracking-[0.12em] text-white/50 md:text-[11px] md:tracking-[0.2em] md:text-white/40">
             <span className="h-px w-8 bg-white/15" />
-            <span className="relative flex h-1.5 w-1.5">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-cyan-200/60" />
+            <span className="relative flex h-1.5 w-1.5 shrink-0">
+              <span className="absolute inline-flex h-full w-full md:animate-ping rounded-full bg-cyan-200/60" />
               <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-cyan-200" />
             </span>
-            Hold anywhere
+            <span className="md:hidden">Touch &amp; hold to explore</span>
+            <span className="hidden md:inline">Hold anywhere</span>
             <span className="h-px w-8 bg-white/15" />
           </div>
         </motion.div>

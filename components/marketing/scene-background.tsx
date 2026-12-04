@@ -5,6 +5,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import MagicRings from "./MagicRings";
 import CrystalizedBall from "./CrystalizedBall";
 import { useLiteLanding } from "./use-lite-landing";
+import { useHeroHoldOnly } from "@/lib/hero-interaction";
+import { MobileCinematicFallback } from "./mobile-cinematic-fallback";
 
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
 
@@ -15,10 +17,30 @@ type SceneGeometry = {
   finaleTop: number | null;
 };
 
+// The mobile hero uses the original ripple shader, not the static oval overlay.
+// Keep the hold subscription local so the third background never rerenders for it.
+function MobileHeroRings({ onUnavailable }: { onUnavailable: () => void }) {
+  const holding = useHeroHoldOnly();
+  return <MagicRings mobileSafe onUnavailable={onUnavailable}
+    color="#7CC2EA" colorTwo="#3E6BB0" motion="ripple" ringCount={4}
+    speed={holding ? 1.55 : .72} lineThickness={2} glow={.9} hoverScale={1.2}
+    clickBurst={false} baseRadius={.35} radiusStep={.09} expansion={.1}
+    taper={1.5} rotation={0} spin={0} tilt={0} dispersion={0} grain={0}
+    opacity={1} followMouse={false} mouseInfluence={.35} hoverIntensity={1}
+    parallax={.05} intro={false} theme="dark" maxDevicePixelRatio={.85}
+    className="h-full w-full" style={{ width: "100%", height: "100%" }} />;
+}
+
 export default function SceneBackground() {
   const { scrollY } = useScroll();
   const reduced = Boolean(useReducedMotion());
   const lite = useLiteLanding();
+  const [ready, setReady] = useState(false);
+  const [mobileRingsFailed, setMobileRingsFailed] = useState(false);
+  useEffect(() => { setReady(true); }, []);
+  const failMobileRings = useCallback(() => setMobileRingsFailed(true), []);
+  const [mobileRingsActive, setMobileRingsActive] = useState(true);
+  const mobileRingsActiveRef = useRef(true);
   const [scene, setScene] = useState<"rings" | "globe" | "none">("rings");
   const sceneRef = useRef<"rings" | "globe" | "none">("rings");
   const geometryRef = useRef<SceneGeometry | null>(null);
@@ -40,6 +62,15 @@ export default function SceneBackground() {
     const vh = Math.max(lite ? document.documentElement.clientHeight : window.innerHeight, 1);
     const { discoveryTop, localGlobeBottom, agentTop, finaleTop } = geometry;
     const departure = discoveryTop === null ? 0 : clamp01((vh - (discoveryTop - pageY)) / (vh * .65));
+    // A small hysteresis avoids destroying and rebuilding the WebGL context
+    // as mobile browser chrome or scrolling crosses the handoff boundary.
+    if (lite) {
+      const active = mobileRingsActiveRef.current ? departure < .995 : departure < .82;
+      if (active !== mobileRingsActiveRef.current) {
+        mobileRingsActiveRef.current = active;
+        setMobileRingsActive(active);
+      }
+    }
     const nextRingAlpha = 1 - departure;
     const nextRingSize = 1 + departure * .18;
     if (ringAlpha.get() !== nextRingAlpha) ringAlpha.set(nextRingAlpha);
@@ -100,7 +131,12 @@ export default function SceneBackground() {
 
   if (lite) return (
     <div aria-hidden="true" className="leadgen-lite-scene pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#050811]">
-      <motion.div className="leadgen-lite-rings absolute inset-0" style={{ opacity: ringAlpha }} />
+      <motion.div className="absolute inset-0 overflow-hidden" style={{ opacity: ringAlpha }}>
+        <div className="leadgen-mobile-hero-light absolute inset-0" />
+        {ready && mobileRingsActive && (reduced || mobileRingsFailed
+          ? <MobileCinematicFallback kind="rings" reduced={reduced} />
+          : <MobileHeroRings onUnavailable={failMobileRings} />)}
+      </motion.div>
       <motion.div className="absolute inset-0 flex items-center justify-center" style={{ opacity: globeAlpha }}>
         <div className="leadgen-lite-globe" />
       </motion.div>

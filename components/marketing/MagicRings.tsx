@@ -34,6 +34,9 @@ export interface MagicRingsProps {
   intro?: boolean;
   theme?: 'dark' | 'light';
   maxDevicePixelRatio?: number;
+  /** Opt-in budget for the mobile landing hero only. */
+  mobileSafe?: boolean;
+  onUnavailable?: () => void;
   className?: string;
   style?: CSSProperties;
 }
@@ -470,6 +473,8 @@ const MagicRings = ({
   intro = true,
   theme = 'dark',
   maxDevicePixelRatio = 2,
+  mobileSafe = false,
+  onUnavailable,
   className = '',
   style
 }: MagicRingsProps) => {
@@ -527,9 +532,9 @@ const MagicRings = ({
       antialias: false,
       depth: false,
       stencil: false,
-      powerPreference: 'default'
+      powerPreference: mobileSafe ? 'low-power' : 'default'
     });
-    if (!gl) return;
+    if (!gl) { onUnavailable?.(); return; }
     const programs = new Map<string, Program | null>();
     const programFor = (name: Pass, flags: string[]) => {
       const key = `${name}|${flags.join(',')}`;
@@ -539,7 +544,11 @@ const MagicRings = ({
       }
       return programs.get(key);
     };
-    if (!programFor('glow', []) || !programFor('compose', []) || !programFor('line', [])) return;
+    if (!programFor('glow', []) || !programFor('compose', []) || !programFor('line', [])) {
+      programs.forEach(entry => entry && gl.deleteProgram(entry.program));
+      onUnavailable?.();
+      return;
+    }
 
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const vao = gl.createVertexArray();
@@ -558,7 +567,7 @@ const MagicRings = ({
     const glowTexture = gl.createTexture();
     const glowBuffer = gl.createFramebuffer();
     const glowSize = { width: 0, height: 0 };
-    let floatGlow = Boolean(gl.getExtension('EXT_color_buffer_float'));
+    let floatGlow = !mobileSafe && Boolean(gl.getExtension('EXT_color_buffer_float'));
     const shape = new Float32Array(SLOTS * 4);
     const frameData = new Float32Array(SLOTS * 4);
     const tints = new Float32Array(SLOTS * 4);
@@ -579,7 +588,8 @@ const MagicRings = ({
 
     const resize = () => {
       const s = settingsRef.current;
-      const rect = container.getBoundingClientRect();
+      if (lost) return;
+      const rect = mobileSafe ? { width: container.clientWidth, height: container.clientHeight } : container.getBoundingClientRect();
       const ratio = Math.min(window.devicePixelRatio || 1, s.maxRatio);
       const width = Math.max(1, Math.round(rect.width * ratio));
       const height = Math.max(1, Math.round(rect.height * ratio));
@@ -617,7 +627,7 @@ const MagicRings = ({
       };
       if (!allocate(floatGlow)) {
         floatGlow = false;
-        allocate(false);
+        if (!allocate(false) && mobileSafe) { lost = true; onUnavailable?.(); }
       }
     };
 
@@ -739,7 +749,10 @@ const MagicRings = ({
       const glowProgram = programFor('glow', flags);
       const composeProgram = programFor('compose', flags);
       const lineProgram = programFor('line', flags);
-      if (!glowProgram || !composeProgram || !lineProgram) return;
+      if (!glowProgram || !composeProgram || !lineProgram) {
+        if (mobileSafe) { lost = true; onUnavailable?.(); }
+        return;
+      }
 
       const glowScale = (s.light ? 0.3 : 1) * (1 - s.dispersion * 0.45);
       const outer = 0.012 + 0.033 * s.glow;
@@ -806,7 +819,7 @@ const MagicRings = ({
     const frame = (now: number) => {
       raf = 0;
       if (lost || !visible || !pageVisible) return;
-      if (mobile.matches && lastDraw && now - lastDraw < 32) {
+      if ((mobileSafe || mobile.matches) && lastDraw && now - lastDraw < 32) {
         raf = requestAnimationFrame(frame);
         return;
       }
@@ -838,8 +851,14 @@ const MagicRings = ({
       }
       if (introLive && time > (s.ringCount + 2) * STAGGER + CYCLE) introLive = false;
 
-      render();
+      try { render(); } catch (error) {
+        if (!mobileSafe) throw error;
+        lost = true;
+        onUnavailable?.();
+        return;
+      }
 
+      if (lost) return;
       const settling =
         Math.abs(spring.vx) + Math.abs(spring.vy) + Math.abs(spring.hoverVelocity) > 1e-4 ||
         Math.abs((pointer.inside ? 1 : 0) - spring.hover) > 1e-3;
@@ -874,7 +893,7 @@ const MagicRings = ({
     };
 
     const onPointerMove = (event: PointerEvent) => {
-      if (event.pointerType === 'touch' && !pointer.touch) return;
+      if (mobileSafe || (event.pointerType === 'touch' && !pointer.touch)) return;
       const spot = locate(event);
       pointer.x = spot.x;
       pointer.y = spot.y;
@@ -883,6 +902,7 @@ const MagicRings = ({
     };
 
     const onPointerDown = (event: PointerEvent) => {
+      if (mobileSafe) return;
       const spot = locate(event);
       if (!spot.inside) return;
       pointer.x = spot.x;
@@ -916,12 +936,13 @@ const MagicRings = ({
     document.documentElement.addEventListener('pointerleave', onLeave);
 
     const onLost = (event: Event) => {
-      event.preventDefault();
+      if (!mobileSafe) event.preventDefault();
       lost = true;
       cancelAnimationFrame(raf);
       raf = 0;
+      if (mobileSafe) onUnavailable?.();
     };
-    const onRestored = () => setGeneration(value => value + 1);
+    const onRestored = () => { if (!mobileSafe) setGeneration(value => value + 1); };
     canvas.addEventListener('webglcontextlost', onLost);
     canvas.addEventListener('webglcontextrestored', onRestored);
 
@@ -970,7 +991,7 @@ const MagicRings = ({
         gl.deleteBuffer(stripBuffer);
       }
     };
-  }, [generation]);
+  }, [generation, mobileSafe, onUnavailable]);
 
   return (
     <div ref={containerRef} className={`magic-rings${className ? ` ${className}` : ''}`} style={style}>

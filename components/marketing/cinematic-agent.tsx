@@ -76,8 +76,8 @@ export function ProductMetrics({ metrics: initialMetrics }: { metrics: PlatformM
       <div aria-hidden="true" className="cinema-metrics-light pointer-events-none absolute inset-0" />
       <div className="relative mx-auto max-w-[1380px]">
         <div className="mb-3 flex items-center justify-between gap-2 font-mono text-[9px] uppercase tracking-[.16em] text-[#a5bbce] sm:mb-4 sm:text-[10px]">
-          <span className="flex items-center gap-2"><span className="size-1.5 rounded-full bg-[#91e9ff] shadow-[0_0_12px_#91e9ff]" /> Real-time statistics</span>
-          <span className="text-right text-[#92b6d1]">{metrics ? (stale ? "Last available platform totals" : "Platform totals") : "Statistics temporarily unavailable"}</span>
+          <span className="flex items-center gap-2"><span className="size-1.5 rounded-full bg-[#91e9ff] shadow-[0_0_12px_#91e9ff]" /> Discovery in numbers</span>
+          <span className="text-right text-[#92b6d1]">{metrics ? (stale ? "Last available platform totals" : "Platform totals · auto-refreshing") : "Statistics temporarily unavailable"}</span>
         </div>
         <div className="grid grid-cols-2 gap-px overflow-hidden border border-[#6895b0]/25 bg-[#759cb4]/20 md:grid-cols-4">
           {items.map(({ value, label, note, Icon }, i) => (
@@ -112,16 +112,19 @@ export function AgentShowcase({ isAuthenticated }: { isAuthenticated: boolean })
   const [scenarioIndex, setScenarioIndex] = useState(0);
   const [run, setRun] = useState(0);
   const [step, setStep] = useState(3);
+  const mobilePlayedRef = useRef<string | null>(null);
   const scenario = SCENARIOS[scenarioIndex];
   useEffect(() => {
-    if (lite) { setStep(3); return; }
-    if (!visible) { setStep(3); return; }
-    if (reduced) { setStep(3); return; }
+    if (!visible || reduced) { setStep(3); return; }
+    // Mobile uses the same conversation stages, not the desktop's costly reveal effects.
+    // Run each selected demo once; scrolling out and back must not restart it.
+    const key = `${scenarioIndex}-${run}`;
+    if (lite && mobilePlayedRef.current === key) { setStep(3); return; }
     setStep(0);
-    const timers = [window.setTimeout(() => setStep(1), 420), window.setTimeout(() => setStep(2), 1080), window.setTimeout(() => setStep(3), 1850)];
+    const timers = [window.setTimeout(() => setStep(1), 420), window.setTimeout(() => setStep(2), 1080), window.setTimeout(() => { if (lite) mobilePlayedRef.current = key; setStep(3); }, 1850)];
     return () => timers.forEach(timer => window.clearTimeout(timer));
   }, [visible, run, scenarioIndex, reduced, lite]);
-  const replay = () => { setStep(reduced || lite ? 3 : 0); setRun(n => n + 1); };
+  const replay = () => { setStep(reduced || !visible ? 3 : 0); setRun(n => n + 1); };
   return (
     <section id="ai-agent" aria-labelledby="agent-heading" className="cinema-agent relative isolate scroll-mt-24 overflow-hidden px-4 pb-12 pt-8 sm:px-6 lg:px-10 lg:pb-24 lg:pt-16">
       <div aria-hidden="true" className="cinema-agent-ambient pointer-events-none absolute inset-0 -z-10" />
@@ -164,14 +167,14 @@ export function AgentShowcase({ isAuthenticated }: { isAuthenticated: boolean })
                 <motion.button type="button" onClick={replay} whileTap={reduced ? undefined : { rotate: -25, scale: .9 }} className="inline-flex min-h-10 shrink-0 items-center gap-1.5 px-2 text-[11px] text-[#c0eaff] hover:bg-[#91e9ff]/10" aria-label="Replay sample conversation"><RefreshCw className="size-3.5"/> Replay</motion.button>
               </div>
               <AnimatePresence mode="wait" initial={false}>
-                <motion.div key={`${scenarioIndex}-${run}`} initial={reduced || lite ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={reduced ? undefined : { opacity: 0, y: -8 }} transition={{ duration: reduced ? 0 : .22 }} className="relative space-y-2.5 pt-3">
+                <motion.div key={lite ? scenarioIndex : `${scenarioIndex}-${run}`} initial={reduced || lite ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={reduced || lite ? undefined : { opacity: 0, y: -8 }} transition={{ duration: reduced || lite ? 0 : .22 }} className="relative space-y-2.5 pt-3">
                   <div className="ml-4 border border-[#8bcbff]/25 bg-[#1a3453]/80 p-3 sm:ml-8"><span className="font-mono text-[9px] uppercase tracking-wider text-[#91e9ff]">You</span><p className="mt-1 text-xs leading-5 text-[#eef8ff] sm:text-sm">{scenario.prompt}</p></div>
                   <div className="grid grid-cols-2 gap-1.5" aria-label="Demo tool execution">
                     {[{ Icon: Terminal, title: scenario.intent, text: scenario.detail }, { Icon: Database, title: scenario.action, text: scenario.tool }].map((item, i) => <motion.div key={item.title} initial={false} animate={{ opacity: step >= i + 1 ? 1 : .45, y: step >= i + 1 || reduced ? 0 : 5 }} transition={{ duration: reduced ? 0 : .35, ease: EASE }} className={`min-w-0 border p-2 sm:p-3 ${step >= i+1 ? "border-[#8edbff]/40 bg-[#16364c]/65" : "border-[#8edbff]/15 bg-[#0a1828]/60"}`}><item.Icon className="mb-1 size-4 text-[#86dfff]"/><p className="text-[11px] font-medium leading-tight text-[#e0f1ff] sm:text-xs">{item.title}</p><p className="mt-1 break-words text-[10px] leading-tight text-[#a2bdd0]">{item.text}</p></motion.div>)}
                   </div>
                   <div className="min-h-[142px] border-t border-[#8bc4ea]/25 pt-3 sm:min-h-[155px]">
                     <AnimatePresence mode="wait" initial={false}>
-                      {step < 3 ? <motion.div key="processing" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex min-h-[124px] flex-col justify-center gap-3"><div className="flex items-center gap-2 text-xs text-[#bde9ff]"><Radar className="size-4" /> {step === 0 ? "Interpreting your request…" : step === 1 ? "Selecting a workspace tool…" : "Preparing the sample response…"}</div><div className="h-1 overflow-hidden bg-[#263f58]"><motion.div className="h-full bg-gradient-to-r from-[#79eaff] via-[#6cabff] to-[#a0a2ff]" initial={false} animate={{ width: `${[20, 52, 85, 100][step]}%` }} transition={{ duration: .42 }} /></div><div className="cinema-agent-wave flex h-8 items-end gap-1" aria-hidden>{Array.from({ length: 20 }, (_, i) => <motion.span key={i} className="w-1.5 origin-bottom bg-[#81dfff]" animate={reduced ? undefined : { scaleY: [.24, .8 + (i % 3) * .1, .24] }} transition={{ repeat: Infinity, duration: .65, delay: i * .055 }} style={{ height: `${15 + (i % 5) * 4}px` }} />)}</div></motion.div> : <motion.div key="result" role="status" initial={reduced || lite ? false : { opacity: 0, y: 18, filter: "blur(6px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} exit={{ opacity: 0 }} transition={{ duration: reduced ? 0 : .48, ease: EASE }}><div className="flex items-center gap-2 text-xs font-semibold text-[#b8f4ff]"><Check className="size-4" />{scenario.headline}</div>{scenario.rows.map((row, i) => <motion.div key={row.name} initial={reduced || lite ? false : { opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: reduced ? 0 : i * .09 }} className="mt-2 flex items-center gap-2 border border-[#8bc4ea]/20 bg-[#10263a]/80 p-2"><span className="flex size-6 shrink-0 items-center justify-center border border-[#8bc4ea]/25 font-mono text-[10px] text-[#91e9ff]">0{i+1}</span><div className="min-w-0"><p className="text-xs font-medium text-[#e9f7ff]">{row.name}</p><p className="text-[10px] text-[#a8c0d1]">{row.meta}</p></div></motion.div>)}<p className="mt-2 text-[10px] leading-relaxed text-[#a9becf]">{scenario.note}</p></motion.div>}
+                      {step < 3 ? <motion.div key="processing" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex min-h-[124px] flex-col justify-center gap-3"><div className="flex items-center gap-2 text-xs text-[#bde9ff]"><Radar className="size-4" /> {step === 0 ? "Interpreting your request…" : step === 1 ? "Selecting a workspace tool…" : "Preparing the sample response…"}</div><div className="h-1 overflow-hidden bg-[#263f58]"><motion.div className="h-full bg-gradient-to-r from-[#79eaff] via-[#6cabff] to-[#a0a2ff]" initial={false} animate={{ width: `${[20, 52, 85, 100][step]}%` }} transition={{ duration: .42 }} /></div><div className="cinema-agent-wave flex h-8 items-end gap-1" aria-hidden>{Array.from({ length: lite ? 8 : 20 }, (_, i) => <motion.span key={i} className="w-1.5 origin-bottom bg-[#81dfff]" animate={reduced ? undefined : { scaleY: [.24, .8 + (i % 3) * .1, .24] }} transition={{ repeat: Infinity, duration: .65, delay: i * .055 }} style={{ height: `${15 + (i % 5) * 4}px` }} />)}</div></motion.div> : <motion.div key="result" role="status" initial={reduced || lite ? false : { opacity: 0, y: 18, filter: "blur(6px)" }} animate={lite ? { opacity: 1, y: 0 } : { opacity: 1, y: 0, filter: "blur(0px)" }} exit={{ opacity: 0 }} transition={{ duration: reduced ? 0 : .48, ease: EASE }}><div className="flex items-center gap-2 text-xs font-semibold text-[#b8f4ff]"><Check className="size-4" />{scenario.headline}</div>{scenario.rows.map((row, i) => <motion.div key={row.name} initial={reduced || lite ? false : { opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: reduced ? 0 : i * .09 }} className="mt-2 flex items-center gap-2 border border-[#8bc4ea]/20 bg-[#10263a]/80 p-2"><span className="flex size-6 shrink-0 items-center justify-center border border-[#8bc4ea]/25 font-mono text-[10px] text-[#91e9ff]">0{i+1}</span><div className="min-w-0"><p className="text-xs font-medium text-[#e9f7ff]">{row.name}</p><p className="text-[10px] text-[#a8c0d1]">{row.meta}</p></div></motion.div>)}<p className="mt-2 text-[10px] leading-relaxed text-[#a9becf]">{scenario.note}</p></motion.div>}
                     </AnimatePresence>
                   </div>
                 </motion.div>

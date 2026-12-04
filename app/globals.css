@@ -963,3 +963,6 @@ html, .dashboard-scope, #mobile-navigation, .midnight-chat-panel, .midnight-chat
   .leadgen-landing .midnight-orb-orbit, .leadgen-landing .midnight-orb-orbit-reverse { animation: none; }
   .leadgen-landing header { max-width: 100%; }
 }
+
+/* Mobile cinematic restoration: retain stable svh wrapper and the third globe. */
+.leadgen-mobile-hero-light { background: radial-gradient(ellipse at 45% 44%, #12394f88, transparent 70%); }

@@ -42,6 +42,9 @@ export interface CrystalizedBallProps extends Partial<PresetValues> {
   paused?: boolean;
   /** Reduce only the internal pixel resolution on sustained slow frames. */
   adaptiveResolution?: boolean;
+  /** Lower-cost path for the small mobile discovery globe only. */
+  mobileSafe?: boolean;
+  onUnavailable?: () => void;
   className?: string;
   style?: CSSProperties;
 }
@@ -928,11 +931,13 @@ const CrystalizedBall = ({
   intro = true,
   paused = false,
   adaptiveResolution = false,
+  mobileSafe = false,
+  onUnavailable,
   className = '',
   style
 }: CrystalizedBallProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
-  const nearViewport = useNearViewport(containerRef);
+  const nearViewport = useNearViewport(containerRef, mobileSafe ? "0px" : "400px");
   const settingsRef = useRef<Settings | null>(null);
   const wakeRef = useRef<(() => void) | null>(null);
 
@@ -981,13 +986,15 @@ const CrystalizedBall = ({
     try {
       renderer = new Renderer({ alpha: true, premultipliedAlpha: true, antialias: false, depth: false });
     } catch {
+      onUnavailable?.();
       return undefined;
     }
     const gl = renderer.gl;
-    if (!gl) return undefined;
+    if (!gl) { onUnavailable?.(); return undefined; }
     const gl2 = gl as unknown as WebGL2RenderingContext;
     if (!renderer.isWebgl2) {
       gl.getExtension('WEBGL_lose_context')?.loseContext();
+      onUnavailable?.();
       return undefined;
     }
     const canvas = gl.canvas;
@@ -1125,7 +1132,7 @@ const CrystalizedBall = ({
         depthWrite: false
       })
     );
-    const stirMesh = halfFloat
+    const stirMesh = halfFloat && !mobileSafe
       ? new Mesh(gl, {
           geometry,
           program: new Program(gl, {
@@ -1270,7 +1277,7 @@ const CrystalizedBall = ({
     const resizeSurface = () => {
       const nextWidth = Math.max(1, container.clientWidth);
       const nextHeight = Math.max(1, container.clientHeight);
-      const nextDpr = Math.min(window.devicePixelRatio || 1, window.matchMedia("(max-width: 767px)").matches ? 1 : 1.75, Math.sqrt(PIXEL_BUDGET / (nextWidth * nextHeight))) * renderScale;
+      const nextDpr = Math.min(window.devicePixelRatio || 1, mobileSafe ? .85 : window.matchMedia("(max-width: 767px)").matches ? 1 : 1.75, Math.sqrt(PIXEL_BUDGET / (nextWidth * nextHeight))) * renderScale;
       if (nextWidth === width && nextHeight === height && nextDpr === renderer.dpr && gl.canvas.width === Math.floor(nextWidth * nextDpr) && gl.canvas.height === Math.floor(nextHeight * nextDpr)) return;
       width = nextWidth;
       height = nextHeight;
@@ -1300,13 +1307,13 @@ const CrystalizedBall = ({
       raf = 0;
       if (!alive || !visible || !pageVisible) return;
       // Keep full refresh-rate rendering on desktop. On touch phones, bound GPU work.
-      if (mobile.matches && lastDraw && now - lastDraw < 32) {
+      if ((mobileSafe || mobile.matches) && lastDraw && now - lastDraw < 32) {
         raf = requestAnimationFrame(frame);
         return;
       }
       // Touch phones already intentionally render at ~30 FPS. Do not interpret
       // that cadence as a slow desktop, and ignore long suspension gaps.
-      if (adaptiveResolution && !mobile.matches && lastDraw && renderScale > .7) {
+      if (adaptiveResolution && !mobileSafe && !mobile.matches && lastDraw && renderScale > .7) {
         const interval = now - lastDraw;
         if (interval > 0 && interval < 1000) {
           frameTimeSum += interval;
@@ -1571,6 +1578,13 @@ const CrystalizedBall = ({
       if (e.pointerType === 'touch') onPointerLeave();
     };
 
+    const onContextLost = () => {
+      if (!mobileSafe) return;
+      alive = false;
+      stop();
+      onUnavailable?.();
+    };
+    if (mobileSafe) canvas.addEventListener('webglcontextlost', onContextLost);
     const onVisibility = () => {
       pageVisible = !document.hidden;
       if (pageVisible) start();
@@ -1608,13 +1622,14 @@ const CrystalizedBall = ({
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('blur', onPointerLeave);
       document.removeEventListener('visibilitychange', onVisibility);
+      if (mobileSafe) canvas.removeEventListener('webglcontextlost', onContextLost);
       wakeRef.current = null;
       disposeDust();
       disposeTarget(sceneTarget);
       gl.getExtension('WEBGL_lose_context')?.loseContext();
       if (canvas.parentNode) canvas.parentNode.removeChild(canvas);
     };
-  }, [nearViewport, adaptiveResolution]);
+  }, [nearViewport, adaptiveResolution, mobileSafe, onUnavailable]);
 
   return <div ref={containerRef} className={`crystalized-ball ${className}`.trim()} style={style} />;
 };
