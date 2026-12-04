@@ -1,14 +1,15 @@
-import { NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
+import { completePasswordSignup, normalizeSignupEmail, validateNewPassword } from "@/lib/auth/password-signup";
+import { networkIdentifier, readLimitedJson } from "@/lib/security/requests";
+import { signupFailure, signupJson } from "@/lib/auth/signup-response";
 
-/**
- * Password signup is intentionally closed until a verified-email delivery and
- * single-use verification-token flow exists. Existing credential users may
- * continue to sign in; new users can register with verified Google OAuth.
- * Do NOT re-enable email/password signup without email ownership verification.
- */
-export async function POST() {
-  return NextResponse.json(
-    { error: "For security, new accounts must use Sign up with Google. Password signup is temporarily unavailable." },
-    { status: 403, headers: { "Cache-Control": "no-store" } },
-  );
+export const runtime = "nodejs";
+export async function POST(request: NextRequest) {
+  try {
+    const body = await readLimitedJson(request, 2048) as { email?: unknown; password?: unknown } | null;
+    const email = normalizeSignupEmail(body?.email);
+    const password = validateNewPassword(body?.password);
+    await completePasswordSignup(email, password, networkIdentifier(request));
+    return signupJson({ ok: true }, 201);
+  } catch (error) { return signupFailure(error); }
 }

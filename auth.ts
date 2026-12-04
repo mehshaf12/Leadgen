@@ -12,7 +12,7 @@ import { getUserStatus } from "@/lib/user-status";
 import { enforceSecurityRateLimit, SecurityRateLimitError } from "@/lib/security/rate-limit";
 
 const credentialsSchema = z.object({
-  email: z.string().email().max(254).transform(v => v.trim().toLowerCase()),
+  email: z.string().trim().email().max(254).transform(v => v.toLowerCase()),
   password: z.string().min(8).max(128),
 });
 
@@ -216,14 +216,14 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
       return true;
     },
-    async jwt({ token, user, account }) {
+    async jwt({ token, user, account, profile }) {
       // Right after signing in: remember who this is and HOW they signed in.
       if (user?.id) {
         token.userId = user.id;
         token.provider = account?.provider;
         // Admin = the admin email, signed in through Google. A password login
         // with the same email is never an admin session.
-        token.isAdmin = isAdminEmail(user.email) && account?.provider === "google";
+        token.isAdmin = account?.provider === "google" && profile?.email_verified === true && isAdminEmail(profile.email) && isAdminEmail(user.email);
       }
 
       const userId = token.userId as string | undefined;
@@ -236,10 +236,9 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         if (!status.exists || status.disabled) return null;
         token.organizationId = status.organizationId;
         token.role = status.role;
-        // Refresh admin status from the DB-verified email on each session check.
-        // A pre-patch Google session can recover after ADMIN_EMAIL is configured,
-        // but a password session cannot become admin just by matching the email.
-        token.isAdmin = token.provider === "google" && isAdminEmail(status.email);
+        // Recheck admin identity, but never elevate a session that was not
+        // established by Google with the configured, verified admin email.
+        token.isAdmin = token.isAdmin === true && token.provider === "google" && isAdminEmail(status.email);
       } catch (error) {
         // Fail closed if the database cannot verify that the user is still enabled.
         console.error("[auth] jwt status verification unavailable");

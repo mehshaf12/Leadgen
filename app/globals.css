@@ -966,3 +966,28 @@ html, .dashboard-scope, #mobile-navigation, .midnight-chat-panel, .midnight-chat
 
 /* Mobile cinematic restoration: retain stable svh wrapper and the third globe. */
 .leadgen-mobile-hero-light { background: radial-gradient(ellipse at 45% 44%, #12394f88, transparent 70%); }
+
+/* Small-screen Use Cases: same visible scene effects, browser-native animation.
+   Keep the card/headline/bullet Framer Motion effects and desktop stage intact. */
+@media (max-width: 639px) and (prefers-reduced-motion: no-preference) {
+  .usecase-native-observer { contain: paint; }
+  .usecase-native-scene { opacity:.55; transform:translateX(26px) scale(.96); }
+  .usecase-native-scene [data-native-item] { opacity:.55; transform:translateY(20px) scale(.97); }
+  .usecase-native-scene [data-native-pin] { opacity:0; transform:scale(0); transform-box:fill-box; transform-origin:center; }
+  .usecase-native-scene [data-native-progress] { transform:scaleX(0); }
+  .usecase-native-scene [data-native-scan] { transform:translateX(-120%); }
+  .usecase-native-observer[data-scene-active="true"] .usecase-native-scene { animation: lg-native-scene .58s cubic-bezier(.16,1,.3,1) both; }
+  .usecase-native-observer[data-scene-active="true"] [data-native-item] {
+    animation: lg-native-item .65s cubic-bezier(.16,1,.3,1) var(--scene-delay) both;
+    /* Sampled damped spring: stiffness 230, damping 22, mass 1. */
+    animation-timing-function: linear(0,.21 8%,.555 16%,.821 24%,.969 32%,1.027 40%,1.036 48%,1.026 56%,1.014 64%,1.005 72%,1 80%,.999 90%,1);
+  }
+  .usecase-native-observer[data-scene-active="true"] [data-native-pin] { animation: lg-native-pin .3s cubic-bezier(.16,1,.3,1) var(--scene-delay) both; }
+  .usecase-native-observer[data-scene-active="true"] [data-native-progress] { animation: lg-native-progress .8s cubic-bezier(.16,1,.3,1) var(--scene-delay) both; }
+  .usecase-native-observer[data-scene-active="true"] [data-native-scan] { animation: lg-native-scan .85s cubic-bezier(.16,1,.3,1) var(--scene-delay) both; }
+}
+@keyframes lg-native-scene { from { opacity:.55; transform:translateX(26px) scale(.96); } to { opacity:1; transform:none; } }
+@keyframes lg-native-item { from { opacity:.55; transform:translateY(20px) scale(.97); } to { opacity:1; transform:none; } }
+@keyframes lg-native-pin { from { opacity:0; transform:scale(0); } to { opacity:1; transform:scale(1); } }
+@keyframes lg-native-progress { from { transform:scaleX(0); } to { transform:scaleX(var(--scene-progress)); } }
+@keyframes lg-native-scan { from { transform:translateX(-120%); } to { transform:translateX(120%); } }

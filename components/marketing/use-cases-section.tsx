@@ -1,7 +1,7 @@
 "use client";
 
-import { useId, useRef, useState, useSyncExternalStore } from "react";
-import type { ComponentType, ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import type { ComponentType, CSSProperties, ReactNode } from "react";
 import {
   AnimatePresence,
   MotionConfig,
@@ -62,7 +62,12 @@ const pinVariants: Variants = {
 
 const CARD = "rounded-xl border border-border bg-card";
 
-function Item({ className = "", children }: { className?: string; children: ReactNode }) {
+// The small-screen scene uses native transform/opacity animations instead of
+// dozens of per-element Framer Motion visual elements. Desktop is untouched.
+const NativeSceneContext = createContext(false);
+function Item({ className = "", children, order = 0 }: { className?: string; children: ReactNode; order?: number }) {
+  const native = useContext(NativeSceneContext);
+  if (native) return <div className={className} data-native-item style={{ "--scene-delay": `${.04 + order * .085}s` } as CSSProperties}>{children}</div>;
   return (
     <motion.div variants={itemVariants} className={className}>
       {children}
@@ -112,6 +117,7 @@ const CALL_LIST = [
 ];
 
 function ColdCallerScene() {
+  const native = useContext(NativeSceneContext);
   return (
     <div className="flex min-w-0 flex-col gap-2 sm:h-full sm:gap-3">
       <Item className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
@@ -121,9 +127,10 @@ function ColdCallerScene() {
         <span className="hidden sm:inline-flex"><Chip>Has email</Chip></span>
       </Item>
 
-      {CALL_LIST.map((lead, i) => (
+      {CALL_LIST.map((lead, i) => native && i === 2 ? null : (
         <Item
           key={lead.biz}
+          order={i + 1}
           className={`${CARD} flex min-w-0 items-center justify-between gap-2 px-2.5 py-2 sm:gap-3 sm:px-4 sm:py-3 ${
             i === 0 ? "border-accent-violet/60" : ""
           } ${i === 2 ? "hidden sm:flex" : ""}`}
@@ -141,13 +148,13 @@ function ColdCallerScene() {
         </Item>
       ))}
 
-      <Item className="mt-auto hidden items-center justify-between gap-3 rounded-xl border border-dashed border-muted-foreground/40 px-4 py-3 text-sm text-muted-foreground sm:flex">
+      {!native && <Item className="mt-auto hidden items-center justify-between gap-3 rounded-xl border border-dashed border-muted-foreground/40 px-4 py-3 text-sm text-muted-foreground sm:flex">
         <span className="flex items-center gap-2">
           <PhoneCall className="size-4 shrink-0" />
           Log the outcome and a note after each call
         </span>
         <Upcoming />
-      </Item>
+      </Item>}
     </div>
   );
 }
@@ -168,12 +175,13 @@ const ENRICHED: [string, string][] = [
 ];
 
 function SalesScene() {
+  const native = useContext(NativeSceneContext);
   return (
     <div className="grid min-w-0 gap-2.5 sm:h-full sm:gap-4 sm:grid-cols-[1fr_1.15fr]">
       {/* Phone: the entire workflow fits on one line instead of three stacked cards. */}
       <div className="grid grid-cols-3 gap-1.5 sm:hidden">
         {FLOW.map((step, i) => (
-          <Item key={step.label} className={`${CARD} flex min-w-0 flex-col items-center gap-1.5 px-1.5 py-2 text-center`}>
+          <Item key={step.label} order={i} className={`${CARD} flex min-w-0 flex-col items-center gap-1.5 px-1.5 py-2 text-center`}>
             <span className="flex size-7 items-center justify-center rounded-lg bg-accent-violet/20 text-accent-violet">
               <step.icon className="size-3.5" />
             </span>
@@ -183,7 +191,7 @@ function SalesScene() {
           </Item>
         ))}
       </div>
-      <div className="hidden flex-col justify-center sm:flex">
+      {!native && <div className="hidden flex-col justify-center sm:flex">
         {FLOW.map((step, i) => (
           <div key={step.label}>
             <Item className={`${CARD} flex items-center gap-3 px-3 py-3`}>
@@ -202,9 +210,9 @@ function SalesScene() {
             )}
           </div>
         ))}
-      </div>
+      </div>}
 
-      <Item className={`${CARD} flex min-w-0 flex-col gap-2 p-3 sm:gap-3 sm:p-4`}>
+      <Item order={3} className={`${CARD} flex min-w-0 flex-col gap-2 p-3 sm:gap-3 sm:p-4`}>
         <div className="flex items-center gap-2 border-b border-border pb-2 sm:pb-3">
           <Mail className="size-3.5 text-accent-violet sm:size-4" />
           <span className="text-xs font-medium sm:text-sm">Enriched lead</span>
@@ -229,12 +237,13 @@ const SEARCHES = [
 ];
 
 function AgenciesScene() {
+  const native = useContext(NativeSceneContext);
   return (
     <div className="flex min-w-0 flex-col gap-2 sm:h-full sm:gap-3">
       <Item className="text-xs font-medium sm:text-sm">Multi-market discovery</Item>
 
-      {SEARCHES.map((search, i) => (
-        <Item key={search.label} className={`${CARD} px-3 py-2 sm:px-4 sm:py-3 ${i === 2 ? "hidden sm:block" : ""}`}>
+      {SEARCHES.map((search, i) => native && i === 2 ? null : (
+        <Item key={search.label} order={i + 1} className={`${CARD} px-3 py-2 sm:px-4 sm:py-3 ${i === 2 ? "hidden sm:block" : ""}`}>
           <div className="mb-1.5 flex min-w-0 items-center justify-between gap-2 text-[11px] sm:mb-2 sm:text-sm">
             <span className="min-w-0 truncate">{search.label}</span>
             <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground sm:text-xs">
@@ -242,18 +251,18 @@ function AgenciesScene() {
             </span>
           </div>
           <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-            <motion.div
+            {native ? <div data-native-progress className="h-full origin-left rounded-full" style={{ background: "var(--gradient-signature)", "--scene-progress": search.progress, "--scene-delay": `${.3 + i * .12}s` } as CSSProperties} /> : <motion.div
               className="h-full origin-left rounded-full"
               style={{ background: "var(--gradient-signature)" }}
               initial={{ scaleX: 0 }}
               animate={{ scaleX: search.progress }}
               transition={{ delay: 0.3 + i * 0.12, duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
-            />
+            />}
           </div>
         </Item>
       ))}
 
-      <Item className={`${CARD} mt-0.5 flex min-w-0 items-center justify-between gap-2 px-3 py-2 sm:mt-auto sm:gap-3 sm:px-4 sm:py-3`}>
+      <Item order={3} className={`${CARD} mt-0.5 flex min-w-0 items-center justify-between gap-2 px-3 py-2 sm:mt-auto sm:gap-3 sm:px-4 sm:py-3`}>
         <div className="min-w-0">
           <p className="truncate text-xs font-medium sm:text-sm">Client list, ready to send</p>
           <p className="hidden text-xs text-muted-foreground sm:block">Enriched with contacts, not a raw scrape</p>
@@ -272,6 +281,7 @@ const PINS: [number, number][] = [
 ];
 
 function LocalScene() {
+  const native = useContext(NativeSceneContext);
   const dotsId = useId();
   return (
     <div className="flex min-w-0 flex-col gap-2 sm:h-full sm:gap-3">
@@ -282,7 +292,7 @@ function LocalScene() {
 
       {/* Phone: map and result share one compact row. Tablet/desktop keep the original scene. */}
       <div className="grid min-w-0 grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] gap-2 sm:min-h-0 sm:flex-1 sm:gap-3 sm:grid-cols-[1.3fr_1fr]">
-        <Item className={`${CARD} relative min-h-[128px] overflow-hidden sm:min-h-[190px]`}>
+        <Item order={1} className={`${CARD} relative min-h-[128px] overflow-hidden sm:min-h-[190px]`}>
           <svg
             viewBox="0 0 300 220"
             preserveAspectRatio="xMidYMid slice"
@@ -296,7 +306,7 @@ function LocalScene() {
               </pattern>
             </defs>
             <rect width="300" height="220" fill={`url(#${dotsId})`} />
-            {PINS.map(([x, y], i) => (
+            {PINS.map(([x, y], i) => native ? <circle key={`${x}-${y}`} cx={x} cy={y} r={5} className="fill-accent-violet" data-native-pin style={{ "--scene-delay": `${.375 + i * .05}s` } as CSSProperties} /> : (
               <motion.circle
                 key={`${x}-${y}`}
                 cx={x}
@@ -308,18 +318,21 @@ function LocalScene() {
                 custom={i}
               />
             ))}
-            <motion.g
+            {native ? <g data-native-pin style={{ "--scene-delay": `${.375 + PINS.length * .05}s` } as CSSProperties}>
+              <circle cx={150} cy={110} r={14} className="fill-accent-cyan/20" />
+              <circle cx={150} cy={110} r={6} className="fill-accent-cyan" />
+            </g> : <motion.g
               style={{ transformBox: "fill-box", transformOrigin: "center" }}
               variants={pinVariants}
               custom={PINS.length}
             >
               <circle cx={150} cy={110} r={14} className="fill-accent-cyan/20" />
               <circle cx={150} cy={110} r={6} className="fill-accent-cyan" />
-            </motion.g>
+            </motion.g>}
           </svg>
         </Item>
 
-        <Item className={`${CARD} flex min-w-0 flex-col justify-center gap-2 p-2.5 sm:gap-3 sm:p-4`}>
+        <Item order={2} className={`${CARD} flex min-w-0 flex-col justify-center gap-2 p-2.5 sm:gap-3 sm:p-4`}>
           <div className="min-w-0">
             <p className="text-[11px] font-medium leading-4 sm:text-sm">CBTL Coffee House</p>
             <p className="mt-0.5 text-[10px] text-muted-foreground sm:text-xs">Islamabad</p>
@@ -663,8 +676,46 @@ function DesktopUseCases() {
   );
 }
 
+const NATIVE_SCENE_QUERY = "(max-width: 639px) and (prefers-reduced-motion: no-preference)";
+function subscribeNativeScene(notify: () => void) {
+  const query = window.matchMedia(NATIVE_SCENE_QUERY);
+  query.addEventListener("change", notify);
+  return () => query.removeEventListener("change", notify);
+}
+function getNativeScene() { return window.matchMedia(NATIVE_SCENE_QUERY).matches; }
+function getServerNativeScene() { return false; }
+
+// Enter at the old 22% threshold; re-arm only after the entire scene leaves
+// the viewport. Prevent repeated start/stop around the boundary while scrolling.
+function NativeMobileScene({ useCase }: { useCase: UseCase }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [active, setActive] = useState(false);
+  useEffect(() => {
+    if (!ref.current) return;
+    if (typeof IntersectionObserver === "undefined") { setActive(true); return; }
+    const observer = new IntersectionObserver(entries => {
+      const entry = entries[entries.length - 1];
+      if (!entry) return;
+      if (entry.intersectionRatio >= .22) setActive(true);
+      else if (!entry.isIntersecting) setActive(false);
+    }, { threshold: [0, .22] });
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, []);
+  const { Scene } = useCase;
+  return <div ref={ref} className="usecase-native-observer relative min-w-0 overflow-hidden" data-scene-active={active ? "true" : "false"}>
+    <div className="usecase-native-scene relative min-w-0 overflow-hidden">
+      <div className="relative min-w-0 w-full p-2 sm:p-5">
+        <NativeSceneContext.Provider value={true}><Scene /></NativeSceneContext.Provider>
+      </div>
+      <div aria-hidden="true" className="usecase-scene-scan pointer-events-none absolute inset-0" data-native-scan style={{ "--scene-delay": `${.04 + (useCase.id === "sales-teams" || useCase.id === "agencies-freelancers" ? 4 : 3) * .085}s` } as CSSProperties} />
+    </div>
+  </div>;
+}
+
 function StackedUseCases() {
   const reduced = useReducedMotion();
+  const native = useSyncExternalStore(subscribeNativeScene, getNativeScene, getServerNativeScene);
   return (
     <div className="usecase-cinema-stack mx-auto max-w-2xl flex-col gap-4 px-3 pb-8 pt-4 sm:gap-8 sm:px-6 sm:pb-12 sm:pt-6">
       <div className="flex items-center gap-2 border-b border-[#91e9ff]/20 pb-2 font-mono text-[10px] uppercase tracking-[.19em] text-[#a4c6dd]"><span className="h-px w-6 bg-[#91e9ff]" /> Use cases</div>
@@ -680,7 +731,7 @@ function StackedUseCases() {
             <Points points={useCase.points} replay />
           </div>
           <Panel className="relative mt-3 min-w-0 overflow-hidden sm:mt-5">
-            <SceneView useCase={useCase} stacked />
+            {native ? <NativeMobileScene useCase={useCase} /> : <SceneView useCase={useCase} stacked />}
           </Panel>
         </motion.article>
       ))}

@@ -37,8 +37,13 @@ test('Google account auto linking must remain disabled',()=>{
   assert.match(source('auth.ts'),/allowDangerousEmailAccountLinking:\s*false/);
   assert.doesNotMatch(source('auth.ts'),/allowDangerousEmailAccountLinking:\s*true/);
 });
-test('Unauthenticated password signup is deliberately disabled pending email verification',()=>{
-  assert.match(source('app/api/auth/register/route.ts'),/status:\s*403/);
+test('Password signup is validated, origin guarded, hashed and not implicitly verified',()=>{
+  assert.match(source('app/api/auth/register/route.ts'),/readLimitedJson\(request, 2048\)/);
+  const s=source('lib/auth/password-signup.ts');
+  assert.match(s,/bcrypt\.hash\(password, 12\)/);
+  assert.match(s,/emailVerified: null/);
+  assert.match(s,/isAdminEmail\(email\)/);
+  assert.match(s,/enforceSecurityRateLimitInTx/);
 });
 test('Scrape count and organization limits remain server enforced',()=>{
   const s=source('lib/scrape/start-scrape.ts');

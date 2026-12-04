@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent, type PointerEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
-import { ArrowLeft, ArrowRight, ChevronDown, Eye, EyeOff, Loader2, Radar } from "lucide-react";
+import { ArrowLeft, ArrowRight, Eye, EyeOff, Loader2, Radar } from "lucide-react";
 import { GoogleButton } from "@/components/auth/google-button";
 import styles from "./auth-experience.module.css";
 
@@ -96,27 +96,36 @@ export default function AuthExperience({ mode }: { mode: "login" | "register" })
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [legacyOpen, setLegacyOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [accountCreated, setAccountCreated] = useState(false);
 
   useEffect(() => {
     const code = new URLSearchParams(window.location.search).get("error");
     if (code) {
       setError(Object.prototype.hasOwnProperty.call(AUTH_ERRORS, code) ? AUTH_ERRORS[code] : "Sign-in failed. Please try again.");
-      if (isLogin && code === "OAuthAccountNotLinked") setLegacyOpen(true);
     }
   }, [isLogin]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!isLogin || isSubmitting) return;
+    if (isSubmitting) return;
     setError(null);
     setIsSubmitting(true);
     try {
+      if (!isLogin && !accountCreated) {
+        const response = await fetch("/api/auth/register", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, password }),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) { setError(data.error || "Registration failed. Try again."); return; }
+        setAccountCreated(true);
+      }
       const result = await signIn("credentials", { email, password, redirect: false });
       if (!result || result.error || !result.ok) {
-        setError("Invalid email or password.");
+        if (!isLogin) { setError("Your account was created. Please sign in using your email and password."); return; }
+        setError("Invalid email or password, or too many attempts. Try again later.");
         return;
       }
       router.push("/dashboard");
@@ -148,25 +157,17 @@ export default function AuthExperience({ mode }: { mode: "login" | "register" })
             <div className={styles.googleWrap}>
               <GoogleButton label={isLogin ? "Sign in with Google" : "Sign up with Google"} />
             </div>
-            {isLogin && (
-              <div className={styles.legacy}>
-                <button type="button" className={styles.disclosure} aria-expanded={legacyOpen} aria-controls="legacy-login" onClick={() => setLegacyOpen(v => !v)} disabled={isSubmitting}>
-                  Sign in with an existing password <ChevronDown size={15} className={legacyOpen ? styles.chevronOpen : undefined} aria-hidden="true" />
-                </button>
-                <div id="legacy-login" hidden={!legacyOpen}>
-                  {legacyOpen && <form onSubmit={handleSubmit} className={styles.legacyForm}>
-                    <label htmlFor="email">Email address</label>
-                    <input id="email" type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" />
-                    <label htmlFor="password">Password</label>
-                    <div className={styles.passwordWrap}>
-                      <input id="password" type={showPassword ? "text" : "password"} autoComplete="current-password" required value={password} onChange={e => setPassword(e.target.value)} placeholder="Your password" />
-                      <button type="button" className={styles.eye} aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword(v => !v)}>{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button>
-                    </div>
-                    <button type="submit" disabled={isSubmitting} className={styles.submit}>{isSubmitting ? <><Loader2 size={17} className={styles.spinner} /> Signing in…</> : <>Sign in <ArrowRight size={17} /></>}</button>
-                  </form>}
-                </div>
+            <div className={styles.credentialDivider}><span /> or use email <span /></div>
+            <form onSubmit={handleSubmit} className={styles.legacyForm}>
+              <label htmlFor="email">Email address</label>
+              <input id="email" type="email" autoComplete="email" maxLength={254} required readOnly={isSubmitting || accountCreated} value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" />
+              <label htmlFor="password">Password</label>
+              <div className={styles.passwordWrap}>
+                <input id="password" type={showPassword ? "text" : "password"} autoComplete={isLogin ? "current-password" : "new-password"} minLength={isLogin ? undefined : 8} maxLength={isLogin ? 128 : 72} readOnly={isSubmitting} required value={password} onChange={e => setPassword(e.target.value)} placeholder={isLogin ? "Your password" : "At least 8 characters"} />
+                <button type="button" className={styles.eye} aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword(v => !v)}>{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button>
               </div>
-            )}
+              <button type="submit" disabled={isSubmitting} className={styles.submit}>{isSubmitting ? <><Loader2 size={17} className={styles.spinner} /> Please wait…</> : <>{isLogin || accountCreated ? "Sign in" : "Create account"} <ArrowRight size={17} /></>}</button>
+            </form>
             <p className={styles.switchMode}>{isLogin ? "New to LeadGen?" : "Already have an account?"} <Link href={isLogin ? "/register" : "/login"}>{isLogin ? "Create an account" : "Sign in"} <ArrowRight size={14} aria-hidden="true" /></Link></p>
           </div>
         </section>
