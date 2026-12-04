@@ -70,7 +70,7 @@ const SUPPORT = [
 const STATUSES = [
   "Mining data at GAO TEK INC",
   "Building LeadGen",
-  "Working on Nexlodge, my final year project",
+  "Working on Agora, my final year project",
   "Open to freelance work",
 ];
 
@@ -1188,14 +1188,27 @@ function Projects() {
 /*  Contact                                                                    */
 /* ========================================================================== */
 
-function Contact() {
-  const [name, setName] = useState("");
-  const [message, setMessage] = useState("");
+const LEAD_REQUEST_DRAFT = `Hi ${PROFILE.firstName},
+
+I'd like to request more leads for my LeadGen account.
+
+Additional leads requested: 
+Reason for my request: 
+
+Thank you!`;
+
+function Contact({ requestingLeads, requesterName }: { requestingLeads: boolean; requesterName: string }) {
+  const [name, setName] = useState(requesterName);
+  const [message, setMessage] = useState(requestingLeads ? LEAD_REQUEST_DRAFT : "");
   const [copied, setCopied] = useState(false);
-  const subject = name.trim()
-    ? `Hi ${PROFILE.firstName}, it's ${name.trim()}`
-    : `Hi ${PROFILE.firstName}`;
-  const mailto = `mailto:${PROFILE.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(message)}`;
+  const safeName = name.trim().replace(/[\r\n]+/g, " ");
+  const subject = requestingLeads
+    ? "LeadGen — Request for additional leads"
+    : safeName
+      ? `Hi ${PROFILE.firstName}, it's ${safeName}`
+      : `Hi ${PROFILE.firstName}`;
+  const body = requestingLeads && safeName ? `${message}\n\nFrom: ${safeName}` : message;
+  const mailto = `mailto:${PROFILE.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 
   const copyEmail = async () => {
     if (await copyText(PROFILE.email)) {
@@ -1460,7 +1473,7 @@ function Footer() {
 /*  Page content (the navbar comes from app/about/page.tsx)                    */
 /* ========================================================================== */
 
-export function AboutMe() {
+export function AboutMe({ requestingLeads = false, requesterName = "" }: { requestingLeads?: boolean; requesterName?: string } = {}) {
   return (
     <MotionConfig reducedMotion="user">
       <div
@@ -1475,7 +1488,7 @@ export function AboutMe() {
           <Story />
           <Journey />
           <Projects />
-          <Contact />
+          <Contact key={requestingLeads ? "lead-request" : "contact"} requestingLeads={requestingLeads} requesterName={requesterName} />
           <Support />
         </main>
         <Footer />

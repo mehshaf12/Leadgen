@@ -40,6 +40,8 @@ export interface CrystalizedBallProps extends Partial<PresetValues> {
   hoverStrength?: number;
   intro?: boolean;
   paused?: boolean;
+  /** Reduce only the internal pixel resolution on sustained slow frames. */
+  adaptiveResolution?: boolean;
   className?: string;
   style?: CSSProperties;
 }
@@ -925,6 +927,7 @@ const CrystalizedBall = ({
   hoverStrength = 0.7,
   intro = true,
   paused = false,
+  adaptiveResolution = false,
   className = '',
   style
 }: CrystalizedBallProps) => {
@@ -1243,6 +1246,12 @@ const CrystalizedBall = ({
     let alive = true;
     const mobile = window.matchMedia('(max-width: 767px) and (pointer: coarse)');
     let lastDraw = 0;
+    // The full-screen background is the only opt-in caller. Keep every visual
+    // setting unchanged, and lower the framebuffer resolution only when the
+    // browser repeatedly misses its frame budget. Never oscillate mid-scene.
+    let renderScale = 1;
+    let frameSamples = 0;
+    let frameTimeSum = 0;
     const stop = () => {
       if (raf) cancelAnimationFrame(raf);
       raf = 0;
@@ -1258,12 +1267,19 @@ const CrystalizedBall = ({
     const brush = { x: 0, y: 0, vx: 0, vy: 0 };
     const look = { x: 0, y: 0, vx: 0, vy: 0 };
 
-    const resize = () => {
-      width = Math.max(1, container.clientWidth);
-      height = Math.max(1, container.clientHeight);
-      renderer.dpr = Math.min(window.devicePixelRatio || 1, window.matchMedia("(max-width: 767px)").matches ? 1 : 1.75, Math.sqrt(PIXEL_BUDGET / (width * height)));
+    const resizeSurface = () => {
+      const nextWidth = Math.max(1, container.clientWidth);
+      const nextHeight = Math.max(1, container.clientHeight);
+      const nextDpr = Math.min(window.devicePixelRatio || 1, window.matchMedia("(max-width: 767px)").matches ? 1 : 1.75, Math.sqrt(PIXEL_BUDGET / (nextWidth * nextHeight))) * renderScale;
+      if (nextWidth === width && nextHeight === height && nextDpr === renderer.dpr && gl.canvas.width === Math.floor(nextWidth * nextDpr) && gl.canvas.height === Math.floor(nextHeight * nextDpr)) return;
+      width = nextWidth;
+      height = nextHeight;
+      renderer.dpr = nextDpr;
       renderer.setSize(width, height);
       sceneTarget.setSize(gl.canvas.width, gl.canvas.height);
+    };
+    const resize = () => {
+      resizeSurface();
       start();
     };
 
@@ -1287,6 +1303,26 @@ const CrystalizedBall = ({
       if (mobile.matches && lastDraw && now - lastDraw < 32) {
         raf = requestAnimationFrame(frame);
         return;
+      }
+      // Touch phones already intentionally render at ~30 FPS. Do not interpret
+      // that cadence as a slow desktop, and ignore long suspension gaps.
+      if (adaptiveResolution && !mobile.matches && lastDraw && renderScale > .7) {
+        const interval = now - lastDraw;
+        if (interval > 0 && interval < 1000) {
+          frameTimeSum += interval;
+          frameSamples++;
+          if (frameSamples >= 60) {
+            if (frameTimeSum / frameSamples >= 25) {
+              renderScale = renderScale === 1 ? .85 : .7;
+              resizeSurface();
+            }
+            frameSamples = 0;
+            frameTimeSum = 0;
+          }
+        } else {
+          frameSamples = 0;
+          frameTimeSum = 0;
+        }
       }
       lastDraw = now;
       const s = settingsRef.current;
@@ -1475,6 +1511,8 @@ const CrystalizedBall = ({
       if (raf || !visible || !pageVisible || !alive) return;
       last = performance.now();
       lastDraw = 0;
+      frameSamples = 0;
+      frameTimeSum = 0;
       raf = requestAnimationFrame(frame);
     };
 
@@ -1576,7 +1614,7 @@ const CrystalizedBall = ({
       gl.getExtension('WEBGL_lose_context')?.loseContext();
       if (canvas.parentNode) canvas.parentNode.removeChild(canvas);
     };
-  }, [nearViewport]);
+  }, [nearViewport, adaptiveResolution]);
 
   return <div ref={containerRef} className={`crystalized-ball ${className}`.trim()} style={style} />;
 };

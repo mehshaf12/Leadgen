@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useId, useRef, useState, useSyncExternalStore } from "react";
 import type { ComponentType, ReactNode } from "react";
 import {
   AnimatePresence,
@@ -521,12 +521,26 @@ function SceneView({
 /*  Section                                                                   */
 /* -------------------------------------------------------------------------- */
 
-export function UseCasesSection() {
+// Match the existing CSS breakpoint exactly. Keep the original server markup
+// for hydration; then remove the hidden animation tree, not just its pixels.
+const PINNED_QUERY = "(min-width: 1024px) and (min-height: 500px) and (prefers-reduced-motion: no-preference)";
+function subscribeToPinnedLayout(notify: () => void) {
+  const query = window.matchMedia(PINNED_QUERY);
+  query.addEventListener("change", notify);
+  return () => query.removeEventListener("change", notify);
+}
+function getPinnedLayout(): boolean | null {
+  return window.matchMedia(PINNED_QUERY).matches;
+}
+function getServerPinnedLayout(): boolean | null { return null; }
+
+function DesktopUseCases() {
   const reduced = useReducedMotion();
   const trackRef = useRef<HTMLDivElement | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const stageVisible = useInView(stageRef, { amount: .15 });
   const [active, setActive] = useState(0);
+  const activeRef = useRef(0);
   const count = USE_CASES.length;
   // The original sequence used roughly 360 viewport heights in total (4 scenes).
   const sceneTravel = 65;
@@ -537,7 +551,11 @@ export function UseCasesSection() {
   });
 
   useMotionValueEvent(scrollYProgress, "change", (latest) => {
-    setActive(Math.min(count - 1, Math.max(0, Math.floor(latest * count))));
+    const next = Math.min(count - 1, Math.max(0, Math.floor(latest * count)));
+    if (next !== activeRef.current) {
+      activeRef.current = next;
+      setActive(next);
+    }
   });
 
   // Fills the dotted rail from the first dot to the last as you scroll.
@@ -555,6 +573,124 @@ export function UseCasesSection() {
   const current = USE_CASES[active];
 
   return (
+    <div
+      ref={trackRef}
+      className="usecase-cinema-desktop relative mx-auto max-w-7xl px-6 xl:px-10"
+      style={{ height: `calc(100svh + ${count * sceneTravel}svh)` }}
+    >
+      {USE_CASES.map((item, i) => <span key={item.id} data-use-case-anchor={`use-case-${item.id}`} aria-hidden="true" className="pointer-events-none absolute left-0 h-px w-px" style={{ top: `${sceneTravel * (i + .5)}svh` }} />)}
+      <div ref={stageRef} className="usecase-pinned-stage sticky top-0 flex h-[100svh] flex-col pt-[clamp(76px,10vh,96px)] pb-4">
+        <div className="usecase-pinned-label mb-4 shrink-0 flex items-center justify-between border-b border-[#91e9ff]/20 pb-3 font-mono text-[10px] uppercase tracking-[.2em] text-[#a4c6dd]">
+          <span className="flex items-center gap-3"><span className="h-px w-8 bg-[#91e9ff]" /> Use cases</span>
+          <span className="tabular-nums text-[#91e9ff]">0{active + 1} / 0{count}</span>
+        </div>
+        <motion.div initial={false} animate={stageVisible || reduced ? { opacity: 1, y: 0 } : { opacity: .72, y: 16 }} transition={{ duration: reduced ? 0 : .55, ease: [0.16, 1, 0.3, 1] }} className="usecase-pinned-layout grid min-h-0 flex-1 w-full grid-cols-[minmax(125px,175px)_minmax(0,1fr)] content-center items-center gap-5 xl:grid-cols-[220px_minmax(0,1fr)] xl:gap-10">
+          {/* Rail */}
+          <ol className="usecase-pinned-rail relative flex flex-col gap-6 self-center xl:gap-8">
+            <div
+              aria-hidden
+              className="absolute bottom-2 left-[6px] top-2 border-l border-dashed border-muted-foreground/40"
+            />
+            <motion.div
+              aria-hidden
+              style={{ scaleY: railScale }}
+              className="absolute bottom-2 left-[6px] top-2 w-[2px] origin-top bg-gradient-to-b from-[#a0efff] via-[#4dd6ff] to-[#829aff] shadow-[0_0_15px_#49caff]"
+            />
+            {USE_CASES.map((useCase, i) => (
+              <li key={useCase.id} className="relative flex items-center gap-4">
+                <span
+                  aria-hidden
+                  className={`relative z-10 size-3.5 shrink-0 rounded-full border-2 transition-colors duration-300 ${
+                    i <= active
+                      ? "border-accent-violet bg-accent-violet shadow-[0_0_16px_#49caff]"
+                      : "border-muted-foreground/50 bg-background"
+                  }`}
+                />
+                <motion.button
+                  type="button"
+                  whileHover={reduced ? undefined : { x: 5 }}
+                  whileTap={reduced ? undefined : { scale: .96 }}
+                  onClick={() => goTo(i)}
+                  aria-current={i === active ? "true" : undefined}
+                  className={`min-w-0 rounded-sm text-left font-display text-xl xl:text-2xl leading-tight transition-colors duration-300 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent-violet ${TEXT_SHADOW} ${
+                    i === active
+                      ? "text-foreground"
+                      : "text-foreground/55 hover:text-foreground/80"
+                  }`}
+                >
+                  {useCase.title}
+                </motion.button>
+              </li>
+            ))}
+          </ol>
+
+          {/* Stage */}
+          <div className="grid min-w-0 grid-cols-[minmax(0,5fr)_minmax(0,7fr)] items-center gap-5 xl:gap-8">
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={current.id}
+                initial={reduced ? false : { opacity: .3, y: 32, scale: .96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={reduced ? undefined : { opacity: 0, y: -12 }}
+                transition={{ duration: reduced ? 0 : .48, ease: [0.16, 1, 0.3, 1] }}
+                className="usecase-pinned-copy relative isolate flex min-w-0 flex-col gap-5 xl:gap-7"
+              >
+                {/* A soft dark pool behind the text only. Its edges fade to nothing, so the
+                    globe stays fully visible everywhere else. */}
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute -inset-x-10 -inset-y-14 -z-10"
+                  style={{
+                    background:
+                      "radial-gradient(ellipse 72% 62% at 50% 50%, rgba(2,2,7,0.82) 0%, rgba(2,2,7,0.58) 48%, transparent 78%)",
+                  }}
+                />
+
+                <CinematicHeadline text={current.headline} active={stageVisible} />
+                <Points points={current.points} />
+              </motion.div>
+            </AnimatePresence>
+
+            <Panel className="usecase-pinned-preview relative min-w-0 overflow-hidden">
+              <AnimatePresence initial={false}>
+                <SceneView key={current.id} useCase={current} active={stageVisible} />
+              </AnimatePresence>
+            </Panel>
+          </div>
+        </motion.div>
+      </div>
+    </div>
+  );
+}
+
+function StackedUseCases() {
+  const reduced = useReducedMotion();
+  return (
+    <div className="usecase-cinema-stack mx-auto max-w-2xl flex-col gap-4 px-3 pb-8 pt-4 sm:gap-8 sm:px-6 sm:pb-12 sm:pt-6">
+      <div className="flex items-center gap-2 border-b border-[#91e9ff]/20 pb-2 font-mono text-[10px] uppercase tracking-[.19em] text-[#a4c6dd]"><span className="h-px w-6 bg-[#91e9ff]" /> Use cases</div>
+      {USE_CASES.map((useCase, index) => (
+        <motion.article key={useCase.id} id={`use-case-${useCase.id}`} data-use-case-anchor={`use-case-${useCase.id}`} initial={reduced ? false : { opacity: .65, y: 26, scale: .97 }} whileInView={{ opacity: 1, y: 0, scale: 1 }} viewport={{ once: false, amount: .12 }} transition={{ duration: reduced ? 0 : .65, ease: [0.16, 1, 0.3, 1] }} className="usecase-cinema-card relative scroll-mt-24 min-w-0 rounded-2xl border border-border/70 bg-card/35 p-3 sm:p-4">
+          <div className="mb-2 flex items-center gap-2 text-[10px] font-medium uppercase tracking-[0.16em] text-accent-violet sm:mb-4">
+            <span className="tabular-nums">0{index + 1} / 0{USE_CASES.length}</span>
+            <span className="h-px w-6 bg-accent-violet/50" />
+            <span className="truncate text-muted-foreground">{useCase.title}</span>
+          </div>
+          <CinematicHeadline text={useCase.headline} stacked />
+          <div className="mt-2.5 sm:mt-5">
+            <Points points={useCase.points} replay />
+          </div>
+          <Panel className="relative mt-3 min-w-0 overflow-hidden sm:mt-5">
+            <SceneView useCase={useCase} stacked />
+          </Panel>
+        </motion.article>
+      ))}
+    </div>
+  );
+}
+
+export function UseCasesSection() {
+  const pinned = useSyncExternalStore(subscribeToPinnedLayout, getPinnedLayout, getServerPinnedLayout);
+  return (
     <MotionConfig reducedMotion="user">
       <section id="use-cases" aria-label="LeadGen use cases" className="usecase-cinema relative scroll-mt-24">
         {/* One static glow instead of blurred blobs (cheap to paint). */}
@@ -567,115 +703,8 @@ export function UseCasesSection() {
           }}
         />
 
-        {/* Desktop: pinned stage, scroll drives the active use case */}
-        <div
-          ref={trackRef}
-          className="usecase-cinema-desktop relative mx-auto max-w-7xl px-6 xl:px-10"
-          style={{ height: `calc(100svh + ${count * sceneTravel}svh)` }}
-        >
-          {USE_CASES.map((item, i) => <span key={item.id} data-use-case-anchor={`use-case-${item.id}`} aria-hidden="true" className="pointer-events-none absolute left-0 h-px w-px" style={{ top: `${sceneTravel * (i + .5)}svh` }} />)}
-          <div ref={stageRef} className="usecase-pinned-stage sticky top-0 flex h-[100svh] flex-col pt-[clamp(76px,10vh,96px)] pb-4">
-            <div className="usecase-pinned-label mb-4 shrink-0 flex items-center justify-between border-b border-[#91e9ff]/20 pb-3 font-mono text-[10px] uppercase tracking-[.2em] text-[#a4c6dd]">
-              <span className="flex items-center gap-3"><span className="h-px w-8 bg-[#91e9ff]" /> Use cases</span>
-              <span className="tabular-nums text-[#91e9ff]">0{active + 1} / 0{count}</span>
-            </div>
-            <motion.div initial={false} animate={stageVisible || reduced ? { opacity: 1, y: 0 } : { opacity: .72, y: 16 }} transition={{ duration: reduced ? 0 : .55, ease: [0.16, 1, 0.3, 1] }} className="usecase-pinned-layout grid min-h-0 flex-1 w-full grid-cols-[minmax(125px,175px)_minmax(0,1fr)] content-center items-center gap-5 xl:grid-cols-[220px_minmax(0,1fr)] xl:gap-10">
-              {/* Rail */}
-              <ol className="usecase-pinned-rail relative flex flex-col gap-6 self-center xl:gap-8">
-                <div
-                  aria-hidden
-                  className="absolute bottom-2 left-[6px] top-2 border-l border-dashed border-muted-foreground/40"
-                />
-                <motion.div
-                  aria-hidden
-                  style={{ scaleY: railScale }}
-                  className="absolute bottom-2 left-[6px] top-2 w-[2px] origin-top bg-gradient-to-b from-[#a0efff] via-[#4dd6ff] to-[#829aff] shadow-[0_0_15px_#49caff]"
-                />
-                {USE_CASES.map((useCase, i) => (
-                  <li key={useCase.id} className="relative flex items-center gap-4">
-                    <span
-                      aria-hidden
-                      className={`relative z-10 size-3.5 shrink-0 rounded-full border-2 transition-colors duration-300 ${
-                        i <= active
-                          ? "border-accent-violet bg-accent-violet shadow-[0_0_16px_#49caff]"
-                          : "border-muted-foreground/50 bg-background"
-                      }`}
-                    />
-                    <motion.button
-                      type="button"
-                      whileHover={reduced ? undefined : { x: 5 }}
-                      whileTap={reduced ? undefined : { scale: .96 }}
-                      onClick={() => goTo(i)}
-                      aria-current={i === active ? "true" : undefined}
-                      className={`min-w-0 rounded-sm text-left font-display text-xl xl:text-2xl leading-tight transition-colors duration-300 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent-violet ${TEXT_SHADOW} ${
-                        i === active
-                          ? "text-foreground"
-                          : "text-foreground/55 hover:text-foreground/80"
-                      }`}
-                    >
-                      {useCase.title}
-                    </motion.button>
-                  </li>
-                ))}
-              </ol>
-
-              {/* Stage */}
-              <div className="grid min-w-0 grid-cols-[minmax(0,5fr)_minmax(0,7fr)] items-center gap-5 xl:gap-8">
-                <AnimatePresence mode="wait" initial={false}>
-                  <motion.div
-                    key={current.id}
-                    initial={reduced ? false : { opacity: .3, y: 32, scale: .96 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={reduced ? undefined : { opacity: 0, y: -12 }}
-                    transition={{ duration: reduced ? 0 : .48, ease: [0.16, 1, 0.3, 1] }}
-                    className="usecase-pinned-copy relative isolate flex min-w-0 flex-col gap-5 xl:gap-7"
-                  >
-                    {/* A soft dark pool behind the text only. Its edges fade to nothing, so the
-                        globe stays fully visible everywhere else. */}
-                    <div
-                      aria-hidden
-                      className="pointer-events-none absolute -inset-x-10 -inset-y-14 -z-10"
-                      style={{
-                        background:
-                          "radial-gradient(ellipse 72% 62% at 50% 50%, rgba(2,2,7,0.82) 0%, rgba(2,2,7,0.58) 48%, transparent 78%)",
-                      }}
-                    />
-
-                    <CinematicHeadline text={current.headline} active={stageVisible} />
-                    <Points points={current.points} />
-                  </motion.div>
-                </AnimatePresence>
-
-                <Panel className="usecase-pinned-preview relative min-w-0 overflow-hidden">
-                  <AnimatePresence initial={false}>
-                    <SceneView key={current.id} useCase={current} active={stageVisible} />
-                  </AnimatePresence>
-                </Panel>
-              </div>
-            </motion.div>
-          </div>
-        </div>
-
-        {/* Mobile and tablet: simple stack, no pinning */}
-        <div className="usecase-cinema-stack mx-auto max-w-2xl flex-col gap-4 px-3 pb-8 pt-4 sm:gap-8 sm:px-6 sm:pb-12 sm:pt-6">
-          <div className="flex items-center gap-2 border-b border-[#91e9ff]/20 pb-2 font-mono text-[10px] uppercase tracking-[.19em] text-[#a4c6dd]"><span className="h-px w-6 bg-[#91e9ff]" /> Use cases</div>
-          {USE_CASES.map((useCase, index) => (
-            <motion.article key={useCase.id} id={`use-case-${useCase.id}`} data-use-case-anchor={`use-case-${useCase.id}`} initial={reduced ? false : { opacity: .65, y: 26, scale: .97 }} whileInView={{ opacity: 1, y: 0, scale: 1 }} viewport={{ once: false, amount: .12 }} transition={{ duration: reduced ? 0 : .65, ease: [0.16, 1, 0.3, 1] }} className="usecase-cinema-card relative scroll-mt-24 min-w-0 rounded-2xl border border-border/70 bg-card/35 p-3 sm:p-4">
-              <div className="mb-2 flex items-center gap-2 text-[10px] font-medium uppercase tracking-[0.16em] text-accent-violet sm:mb-4">
-                <span className="tabular-nums">0{index + 1} / 0{USE_CASES.length}</span>
-                <span className="h-px w-6 bg-accent-violet/50" />
-                <span className="truncate text-muted-foreground">{useCase.title}</span>
-              </div>
-              <CinematicHeadline text={useCase.headline} stacked />
-              <div className="mt-2.5 sm:mt-5">
-                <Points points={useCase.points} replay />
-              </div>
-              <Panel className="relative mt-3 min-w-0 overflow-hidden sm:mt-5">
-                <SceneView useCase={useCase} stacked />
-              </Panel>
-            </motion.article>
-          ))}
-        </div>
+        {pinned !== false && <DesktopUseCases />}
+        {pinned !== true && <StackedUseCases />}
       </section>
     </MotionConfig>
   );

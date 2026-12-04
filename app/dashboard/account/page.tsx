@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowUpRight, BarChart3, LayoutDashboard, Star } from "lucide-react";
+import { ArrowUpRight, BarChart3, LayoutDashboard, Mail, Star } from "lucide-react";
 
 import { auth } from "@/auth";
 import { SignOutButton } from "./sign-out-button";
@@ -100,6 +100,19 @@ export default async function AccountPage() {
               </span>
             </div>
             <UsageBar used={usage.used} limit={usage.limit} />
+            <div className="mt-5 flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-xs leading-5 text-muted-foreground">
+                Need a higher allowance? Send a request to the developer for review.
+              </p>
+              <Link
+                href="/about?request=more-leads#contact"
+                className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-accent-violet/30 bg-accent-violet/10 px-3 py-2 text-xs font-medium text-foreground transition-colors hover:border-accent-violet/60 hover:bg-accent-violet/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-violet"
+              >
+                <Mail aria-hidden="true" className="size-4 shrink-0 text-accent-violet" />
+                Request more leads from developer
+                <ArrowUpRight aria-hidden="true" className="size-3.5 shrink-0" />
+              </Link>
+            </div>
           </section>
         )}
 

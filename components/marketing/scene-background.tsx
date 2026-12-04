@@ -1,17 +1,26 @@
 "use client";
 
 import { motion, useMotionValue, useMotionValueEvent, useReducedMotion, useScroll, useSpring } from "framer-motion";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import MagicRings from "./MagicRings";
 import CrystalizedBall from "./CrystalizedBall";
 
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
+
+type SceneGeometry = {
+  discoveryTop: number | null;
+  localGlobeBottom: number | null;
+  agentTop: number | null;
+  finaleTop: number | null;
+};
 
 export default function SceneBackground() {
   const { scrollY } = useScroll();
   const reduced = Boolean(useReducedMotion());
   const [lite, setLite] = useState(true);
   const [scene, setScene] = useState<"rings" | "globe" | "none">("rings");
+  const sceneRef = useRef<"rings" | "globe" | "none">("rings");
+  const geometryRef = useRef<SceneGeometry | null>(null);
   const ringAlpha = useMotionValue(1);
   const ringSize = useMotionValue(1);
   const globeAlpha = useMotionValue(0);
@@ -22,22 +31,30 @@ export default function SceneBackground() {
   // Tie the handoff to actual section geometry, not page-length percentages.
   // The discovery sample has its own sphere. The background sphere appears
   // when the AI section begins, as the previous local sphere moves out of the focal area.
-  const syncScene = useCallback(() => {
+  // Cache normal-flow section positions. Reading four bounding rectangles on
+  // every scroll tick competes with the fixed WebGL background and sticky stage.
+  const syncScene = useCallback((pageY: number) => {
+    const geometry = geometryRef.current;
+    if (!geometry) return;
     const vh = Math.max(window.innerHeight, 1);
-    const discovery = document.getElementById("hero-demo")?.getBoundingClientRect();
-    const localGlobe = document.getElementById("discovery-globe")?.getBoundingClientRect();
-    const agent = document.getElementById("ai-agent")?.getBoundingClientRect();
-    const finale = document.getElementById("cinematic-finale")?.getBoundingClientRect();
-    const departure = discovery ? clamp01((vh - discovery.top) / (vh * .65)) : 0;
-    ringAlpha.set(1 - departure);
-    ringSize.set(1 + departure * .18);
-    const previousGlobeGone = !localGlobe || localGlobe.bottom < vh * .58;
-    const entering = agent ? clamp01((vh * .96 - agent.top) / (vh * .64)) : 0;
-    const leaving = finale ? clamp01((vh * .8 - finale.top) / (vh * .75)) : 0;
-    globeAlpha.set(entering * (1 - leaving) * (lite ? .65 : .96));
-    globeSize.set(.58 + entering * (lite ? .37 : .52));
-    const next = departure < .98 ? "rings" : agent && agent.top < vh * .96 && previousGlobeGone && leaving < .98 ? "globe" : "none";
-    setScene(old => old === next ? old : next);
+    const { discoveryTop, localGlobeBottom, agentTop, finaleTop } = geometry;
+    const departure = discoveryTop === null ? 0 : clamp01((vh - (discoveryTop - pageY)) / (vh * .65));
+    const nextRingAlpha = 1 - departure;
+    const nextRingSize = 1 + departure * .18;
+    if (ringAlpha.get() !== nextRingAlpha) ringAlpha.set(nextRingAlpha);
+    if (ringSize.get() !== nextRingSize) ringSize.set(nextRingSize);
+    const previousGlobeGone = localGlobeBottom === null || localGlobeBottom - pageY < vh * .58;
+    const entering = agentTop === null ? 0 : clamp01((vh * .96 - (agentTop - pageY)) / (vh * .64));
+    const leaving = finaleTop === null ? 0 : clamp01((vh * .8 - (finaleTop - pageY)) / (vh * .75));
+    const nextGlobeAlpha = entering * (1 - leaving) * (lite ? .65 : .96);
+    const nextGlobeSize = .58 + entering * (lite ? .37 : .52);
+    if (globeAlpha.get() !== nextGlobeAlpha) globeAlpha.set(nextGlobeAlpha);
+    if (globeSize.get() !== nextGlobeSize) globeSize.set(nextGlobeSize);
+    const next = departure < .98 ? "rings" : agentTop !== null && agentTop - pageY < vh * .96 && previousGlobeGone && leaving < .98 ? "globe" : "none";
+    if (next !== sceneRef.current) {
+      sceneRef.current = next;
+      setScene(next);
+    }
   }, [ringAlpha, ringSize, globeAlpha, globeSize, lite]);
 
   useMotionValueEvent(scrollY, "change", syncScene);
@@ -49,11 +66,42 @@ export default function SceneBackground() {
     return () => mq.removeEventListener("change", update);
   }, []);
   useEffect(() => {
-    syncScene();
-    window.addEventListener("resize", syncScene, { passive: true });
-    const observer = new ResizeObserver(syncScene);
+    let frame = 0;
+    let alive = true;
+    const ids = ["hero-demo", "discovery-globe", "ai-agent", "cinematic-finale"] as const;
+    const measure = () => {
+      frame = 0;
+      const pageY = window.scrollY;
+      const rects = ids.map(id => document.getElementById(id)?.getBoundingClientRect());
+      geometryRef.current = {
+        discoveryTop: rects[0] ? rects[0].top + pageY : null,
+        localGlobeBottom: rects[1] ? rects[1].bottom + pageY : null,
+        agentTop: rects[2] ? rects[2].top + pageY : null,
+        finaleTop: rects[3] ? rects[3].top + pageY : null,
+      };
+      syncScene(pageY);
+    };
+    const scheduleMeasure = () => {
+      if (alive && !frame) frame = requestAnimationFrame(measure);
+    };
+    measure();
+    window.addEventListener("resize", scheduleMeasure, { passive: true });
+    window.addEventListener("load", scheduleMeasure);
+    const observer = new ResizeObserver(scheduleMeasure);
     observer.observe(document.body);
-    return () => { observer.disconnect(); window.removeEventListener("resize", syncScene); };
+    const relevantSections = [...ids, "use-cases", "home"];
+    for (const id of relevantSections) {
+      const element = document.getElementById(id);
+      if (element) observer.observe(element);
+    }
+    void document.fonts?.ready.then(scheduleMeasure);
+    return () => {
+      alive = false;
+      if (frame) cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.removeEventListener("resize", scheduleMeasure);
+      window.removeEventListener("load", scheduleMeasure);
+    };
   }, [syncScene]);
 
   return (
@@ -67,7 +115,7 @@ export default function SceneBackground() {
       {scene === "globe" && !reduced && (
         <motion.div className="cinema-background-globe absolute inset-0 origin-center" style={{ opacity: globeOpacity, scale: globeScale }}>
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,#2876c51c,transparent_65%)]" />
-          <CrystalizedBall preset="abyss" color="#43D6FF" theme="dark" size={lite ? .83 : .87} interactive hoverStrength={1} particleCount={lite ? 2600 : 9500} speed={lite ? .52 : 1.1} dustSpeed={lite ? .5 : 1} glow={.8} flares={.75} haze={.32} sway={10} className="h-full w-full" />
+          <CrystalizedBall adaptiveResolution preset="abyss" color="#43D6FF" theme="dark" size={lite ? .83 : .87} interactive hoverStrength={1} particleCount={lite ? 2600 : 9500} speed={lite ? .52 : 1.1} dustSpeed={lite ? .5 : 1} glow={.8} flares={.75} haze={.32} sway={10} className="h-full w-full" />
         </motion.div>
       )}
       {scene === "globe" && reduced && <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,#1a46794d,transparent_60%)]" />}

@@ -10,14 +10,22 @@ export const metadata: Metadata = {
     "Mehshaf Kamran, a software engineering student building full-stack apps, and the story behind LeadGen.",
 };
 
-export default async function AboutPage() {
-  const session = await auth();
+export default async function AboutPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ request?: string | string[] }>;
+}) {
+  const [session, params] = await Promise.all([auth(), searchParams]);
+  const requestingLeads = params.request === "more-leads";
 
   return (
     <>
       {/* The same navbar as the homepage */}
       <NavBar isAuthenticated={Boolean(session?.user)} />
-      <AboutMe />
+      <AboutMe
+        requestingLeads={requestingLeads}
+        requesterName={requestingLeads ? session?.user?.name ?? "" : ""}
+      />
     </>
   );
 }
