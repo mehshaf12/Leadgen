@@ -10,7 +10,7 @@ const schema = z.object({
   // If omitted, the server safely chooses up to 10 available lead slots.
   count: z.number().int().min(1).max(10).optional(),
 });
-export const maxDuration = 360;
+export const maxDuration = 300;
 export async function POST(req: NextRequest) {
   try {
     const scope = await chatAccess(true);

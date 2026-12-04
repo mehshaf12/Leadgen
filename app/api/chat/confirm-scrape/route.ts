@@ -7,7 +7,7 @@ import { startScrape, ScrapeStartError } from "@/lib/scrape/start-scrape";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
 
-export const maxDuration = 360;
+export const maxDuration = 300;
 export const runtime = "nodejs";
 const schema = z.object({proposalId:z.string().cuid(), messageId:z.string().cuid()});
 export async function POST(request:NextRequest) {
