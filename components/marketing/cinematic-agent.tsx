@@ -76,8 +76,8 @@ export function ProductMetrics({ metrics: initialMetrics }: { metrics: PlatformM
       <div aria-hidden="true" className="cinema-metrics-light pointer-events-none absolute inset-0" />
       <div className="relative mx-auto max-w-[1380px]">
         <div className="mb-3 flex items-center justify-between gap-2 font-mono text-[9px] uppercase tracking-[.16em] text-[#a5bbce] sm:mb-4 sm:text-[10px]">
-          <span className="flex items-center gap-2"><span className="size-1.5 rounded-full bg-[#91e9ff] shadow-[0_0_12px_#91e9ff]" /> Discovery in numbers</span>
-          <span className="text-right text-[#92b6d1]">{metrics ? (stale ? "Last available platform totals" : "Platform totals · auto-refreshing") : "Statistics temporarily unavailable"}</span>
+          <span className="flex items-center gap-2"><span className="size-1.5 rounded-full bg-[#91e9ff] shadow-[0_0_12px_#91e9ff]" /> Real-time statistics</span>
+          <span className="text-right text-[#92b6d1]">{metrics ? (stale ? "Last available platform totals" : "Platform totals") : "Statistics temporarily unavailable"}</span>
         </div>
         <div className="grid grid-cols-2 gap-px overflow-hidden border border-[#6895b0]/25 bg-[#759cb4]/20 md:grid-cols-4">
           {items.map(({ value, label, note, Icon }, i) => (
