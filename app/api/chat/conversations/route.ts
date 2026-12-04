@@ -22,7 +22,18 @@ export async function GET(req: NextRequest) {
       select: {id:true, createdAt:true, updatedAt:true},
     });
     const requested = req.nextUrl.searchParams.get("id");
-    const chosen = requested && conversations.some(x => x.id === requested) ? requested : conversations[0]?.id;
+    const requestId = req.nextUrl.searchParams.get("requestId");
+    let recoveredId: string | undefined;
+    if (requestId !== null) {
+      if (!z.string().uuid().safeParse(requestId).success) return NextResponse.json({error:"Invalid request ID"},{status:400,headers:noCache});
+      const matched = await prisma.leadgenChatMessage.findFirst({
+        where:{role:"assistant",conversation:scope,...(requested?{conversationId:requested}:{}),createdAt:{gte:new Date(Date.now()-10*60_000)},payload:{path:["requestId"],equals:requestId}},
+        select:{conversationId:true},
+      });
+      if (!matched) return NextResponse.json({found:false},{status:404,headers:noCache});
+      recoveredId=matched.conversationId;
+    }
+    const chosen = recoveredId ?? (requested && conversations.some(x => x.id === requested) ? requested : conversations[0]?.id);
     if (!chosen) return NextResponse.json({conversations, conversationId:null, messages:[]}, {headers:noCache});
     const messages = await prisma.leadgenChatMessage.findMany({
       where: {conversationId:chosen, conversation:scope},

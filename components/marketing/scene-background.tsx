@@ -4,6 +4,7 @@ import { motion, useMotionValue, useMotionValueEvent, useReducedMotion, useScrol
 import { useCallback, useEffect, useRef, useState } from "react";
 import MagicRings from "./MagicRings";
 import CrystalizedBall from "./CrystalizedBall";
+import { useLiteLanding } from "./use-lite-landing";
 
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
 
@@ -17,7 +18,7 @@ type SceneGeometry = {
 export default function SceneBackground() {
   const { scrollY } = useScroll();
   const reduced = Boolean(useReducedMotion());
-  const [lite, setLite] = useState(true);
+  const lite = useLiteLanding();
   const [scene, setScene] = useState<"rings" | "globe" | "none">("rings");
   const sceneRef = useRef<"rings" | "globe" | "none">("rings");
   const geometryRef = useRef<SceneGeometry | null>(null);
@@ -36,7 +37,7 @@ export default function SceneBackground() {
   const syncScene = useCallback((pageY: number) => {
     const geometry = geometryRef.current;
     if (!geometry) return;
-    const vh = Math.max(window.innerHeight, 1);
+    const vh = Math.max(lite ? document.documentElement.clientHeight : window.innerHeight, 1);
     const { discoveryTop, localGlobeBottom, agentTop, finaleTop } = geometry;
     const departure = discoveryTop === null ? 0 : clamp01((vh - (discoveryTop - pageY)) / (vh * .65));
     const nextRingAlpha = 1 - departure;
@@ -58,13 +59,6 @@ export default function SceneBackground() {
   }, [ringAlpha, ringSize, globeAlpha, globeSize, lite]);
 
   useMotionValueEvent(scrollY, "change", syncScene);
-  useEffect(() => {
-    const mq = window.matchMedia("(max-width: 767px), (prefers-reduced-motion: reduce)");
-    const update = () => setLite(mq.matches);
-    update();
-    mq.addEventListener("change", update);
-    return () => mq.removeEventListener("change", update);
-  }, []);
   useEffect(() => {
     let frame = 0;
     let alive = true;
@@ -104,6 +98,14 @@ export default function SceneBackground() {
     };
   }, [syncScene]);
 
+  if (lite) return (
+    <div aria-hidden="true" className="leadgen-lite-scene pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#050811]">
+      <motion.div className="leadgen-lite-rings absolute inset-0" style={{ opacity: ringAlpha }} />
+      <motion.div className="absolute inset-0 flex items-center justify-center" style={{ opacity: globeAlpha }}>
+        <div className="leadgen-lite-globe" />
+      </motion.div>
+    </div>
+  );
   return (
     <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#050811]">
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_42%,rgba(29,85,124,0.16)_0%,rgba(31,64,124,0.12)_38%,transparent_72%)]" />

@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { fetchSavedTurn, hasSavedTurn } from "@/lib/chat/recovery";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowUp, ArrowUpRight, ChevronDown, Check, CheckCircle2, ExternalLink, Globe2, Loader2, MapPin, Phone, RotateCcw, ShieldCheck, Sparkles, Star, X, Zap, Plus, LayoutDashboard, Heart, BarChart3, UserRound, Search, ListFilter } from "lucide-react";
 
 type Lead = { id: string; name: string; category: string; city: string; rating: number | null; phone: string | null; website: string | null };
 type Proposal = { id: string; keyword: string; location: string; count: number; remaining: number; expiresAt: string };
 type JobInfo = { status: "PENDING" | "RUNNING" | "COMPLETED" | "FAILED"; resultCount: number; stale: boolean };
-type Message = { id: string; serverId?: string; statusText?: string; role: "assistant" | "user"; text: string; results?: Lead[]; total?: number; proposal?: Proposal; jobId?: string; job?: JobInfo; error?: string };
+type Message = { id: string; requestId?: string; serverId?: string; statusText?: string; role: "assistant" | "user"; text: string; results?: Lead[]; total?: number; proposal?: Proposal; jobId?: string; job?: JobInfo; error?: string };
 const initial: Message[] = [{ id: "welcome", role: "assistant", text: "Hi! I'm your LeadGen assistant. Ask me about saved leads, usage, insights, or start a scrape (1–10 leads)." }];
 const id = () => crypto.randomUUID();
 
@@ -193,13 +194,18 @@ export function ChatWidget() {
     if (!text || loading || historyLoading || text.length > 3000) return;
     const userMessage: Message = { id: id(), role: "user", text };
     const assistantId = id();
+    const requestId = id();
+    let admittedId = conversationId;
+    let recoverable = true;
+    let serverError: string | undefined;
     const next = [...messages, userMessage].slice(-18);
     setMessages([...next, { id: assistantId, role: "assistant", text: "" }]);
     setInput(""); setQuickActionsVisible(false); setActionMenuOpen(false); setLoading(true);
     const controller = new AbortController(); abortRef.current = controller;
     try {
-      const response = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({message:text,conversationId, ...(action?{action}:{})}), signal: controller.signal });
+      const response = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({message:text,conversationId,requestId, ...(action?{action}:{})}), signal: controller.signal });
       if (!response.ok) {
+        recoverable = response.status >= 500;
         const data = await response.json().catch(() => ({}));
         if (response.status === 401 || response.status === 403) {
           setOpen(false);
@@ -211,16 +217,18 @@ export function ChatWidget() {
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
+      let receivedText = false;
+      let malformedEvent = false;
       const applyEvent = (evt: { type: string; data: any }) => {
         if (evt.type === "conversation") {
-          if(evt.data.conversationId)setConversationId(evt.data.conversationId);
+          if(evt.data.conversationId) {admittedId=evt.data.conversationId;setConversationId(evt.data.conversationId);}
           if(evt.data.userMessageId)setMessages(prev=>prev.map(m=>m.id===userMessage.id?{...m,serverId:evt.data.userMessageId}:m));
           if(evt.data.assistantMessageId)setMessages(prev=>prev.map(m=>m.id===assistantId?{...m,serverId:evt.data.assistantMessageId}:m));
         }
         if (evt.type === "status") setMessages(prev => prev.map(m => m.id === assistantId ? {...m,statusText:String(evt.data)} : m));
         if (evt.type === "withdrawn" && Array.isArray(evt.data)) setMessages(prev => prev.map(m => m.proposal && evt.data.includes(m.proposal.id) ? {...m,proposal:undefined} : m));
-        if (evt.type === "text") setMessages(prev => prev.map(m => m.id === assistantId ? { ...m, text: m.text + String(evt.data) } : m));
-        if (evt.type === "error") setMessages(prev => prev.map(m => m.id === assistantId ? { ...m, error: String(evt.data) } : m));
+        if (evt.type === "text") { receivedText = typeof evt.data === "string" && evt.data.trim().length > 0; setMessages(prev => prev.map(m => m.id === assistantId ? { ...m, text: m.text + String(evt.data) } : m)); }
+        if (evt.type === "error") serverError=String(evt.data);
         if (evt.type === "tool") {
           const data = evt.data;
           if (data.navigation && typeof data.navigation === "string") {
@@ -243,13 +251,43 @@ export function ChatWidget() {
         let index;
         while ((index = buffer.indexOf("\n")) !== -1) {
           const line = buffer.slice(0, index).trim(); buffer = buffer.slice(index + 1);
-          if (line) { try { const parsed = JSON.parse(line); if (parsed.type === "done") completed = true; applyEvent(parsed); } catch { /* malformed event */ } }
+          if (line) { try { const parsed = JSON.parse(line); if (parsed.type === "done") completed = true; applyEvent(parsed); } catch { malformedEvent = true; } }
         }
       }
-      if (!completed && !controller.signal.aborted) throw new Error("Connection interrupted. Please try again.");
+      buffer += decoder.decode();
+      if (buffer.trim()) {
+        const last=JSON.parse(buffer.trim());
+        if (last.type === "done") completed=true;
+        applyEvent(last);
+      }
+      if (serverError) throw new Error(serverError);
+      if ((!completed || !receivedText || malformedEvent) && !controller.signal.aborted) throw new Error("Connection interrupted.");
     } catch (e) {
-      const message = controller.signal.aborted ? "Response interrupted. You can try again." : e instanceof Error ? e.message : "Something went wrong.";
-      setMessages(prev => prev.map(m => m.id === assistantId ? { ...m, error: message } : m));
+      if (recoverable && !controller.signal.aborted) {
+        setMessages(prev=>prev.map(m=>m.id===assistantId?{...m,statusText:"Checking for your saved reply…"}:m));
+        // Read-only recovery. Never resend the original POST or confirm a scrape.
+        for (const delay of [0, 450, 1100]) {
+          if (delay) await new Promise(resolve=>setTimeout(resolve,delay));
+          if (controller.signal.aborted) break;
+          try {
+            const params=new URLSearchParams({requestId,...(admittedId?{id:admittedId}:{})});
+            const response=await fetchSavedTurn(`/api/chat/conversations?${params}`,controller.signal);
+            if (response.status===401 || response.status===403) break;
+            if (!response.ok) continue;
+            const saved=await response.json();
+            const history:Message[]=Array.isArray(saved.messages)?saved.messages:[];
+            if (!saved.conversationId || !hasSavedTurn(history, requestId)) continue;
+            setConversationId(saved.conversationId);setConversations(saved.conversations??[]);setMessages(history);
+            return;
+          } catch { /* bounded read-only recovery; no replay */ }
+        }
+      }
+      if (controller.signal.aborted) {
+        setMessages(prev=>prev.map(m=>m.id===assistantId?{...m,error:"Connection interrupted. Check History for your saved reply.",statusText:undefined}:m));
+        return;
+      }
+      const message = !recoverable || serverError?.includes("quota") ? (e instanceof Error?e.message:"Chat is temporarily unavailable.") : "I couldn't retrieve a saved reply. Check History before trying again. No scrape is started by a chat message alone.";
+      setMessages(prev => prev.map(m => m.id === assistantId ? { ...m, error: message, statusText: undefined } : m));
     } finally { setLoading(false); if (abortRef.current === controller) abortRef.current = null; }
   }, [input, loading, historyLoading, messages, router, conversationId]);
 
@@ -291,15 +329,15 @@ export function ChatWidget() {
                 <p className="mt-0.5 text-[11px] text-slate-400">Your workspace intelligence</p>
               </div>
               <div className="flex items-center gap-0.5">
-                <button type="button" onClick={()=>setHistoryOpen(v=>!v)} aria-label="Conversation history" title="Conversation history" className="rounded-xl p-2 text-slate-400 hover:text-white"><span className="text-[11px]">History</span></button>
+                <button type="button" disabled={loading} onClick={()=>setHistoryOpen(v=>!v)} aria-label="Conversation history" title="Conversation history" className="rounded-xl p-2 text-slate-400 hover:text-white"><span className="text-[11px]">History</span></button>
                 <button type="button" onClick={() => setOpen(false)} aria-label="Minimize chatbot" title="Minimize" className="rounded-xl p-2.5 text-slate-400 transition-colors hover:bg-white/[.08] hover:text-white focus-visible:outline-2 focus-visible:outline-cyan-400"><ChevronDown size={18} /></button>
-                <button type="button" onClick={() => { abortRef.current?.abort(); void newChat(); }} aria-label="New conversation" title="New conversation" className="rounded-xl p-2.5 text-slate-400 transition-colors hover:bg-white/[.08] hover:text-white focus-visible:outline-2 focus-visible:outline-cyan-400"><RotateCcw size={16}/></button>
+                <button type="button" disabled={loading || historyLoading} onClick={() => { abortRef.current?.abort(); void newChat(); }} aria-label="New conversation" title="New conversation" className="rounded-xl p-2.5 text-slate-400 transition-colors hover:bg-white/[.08] hover:text-white focus-visible:outline-2 focus-visible:outline-cyan-400"><RotateCcw size={16}/></button>
               </div>
             </header>
 
             {historyOpen && <div className="relative z-20 max-h-36 shrink-0 overflow-y-auto border-b border-cyan-400/15 bg-[#0E2831] p-3">
               <p className="mb-2 text-[11px] text-slate-300">Previous conversations</p>
-              {conversations.map((c,i)=><button key={c.id} type="button" onClick={()=>{void loadHistory(c.id);setHistoryOpen(false)}} className="mb-1 block w-full rounded-lg border border-white/10 px-3 py-2 text-left text-[11px] text-slate-200 hover:bg-white/10">Conversation {i+1} · {new Date(c.updatedAt).toLocaleDateString()}</button>)}
+              {conversations.map((c,i)=><button key={c.id} type="button" disabled={loading} onClick={()=>{void loadHistory(c.id);setHistoryOpen(false)}} className="mb-1 block w-full rounded-lg border border-white/10 px-3 py-2 text-left text-[11px] text-slate-200 hover:bg-white/10">Conversation {i+1} · {new Date(c.updatedAt).toLocaleDateString()}</button>)}
               {!conversations.length&&<p className="text-[11px] text-slate-400">No previous conversations.</p>}
             </div>}
             <div className="relative z-10 min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-3 pb-3 pt-3 sm:space-y-5 sm:px-4 sm:pb-5 sm:pt-5 [scrollbar-color:rgba(86,160,205,.32)_transparent] [scrollbar-width:thin] sm:px-5" aria-live="polite" aria-relevant="additions text">

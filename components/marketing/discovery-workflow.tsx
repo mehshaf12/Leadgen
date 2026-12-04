@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion, useScroll, useTransform, useSpring, useMotionValue, useMotionTemplate } from "framer-motion";
 import CrystalizedBall from "@/components/marketing/CrystalizedBall";
+import { useLiteLanding } from "./use-lite-landing";
 import {
   ArrowDownToLine, ArrowRight, Check, ChevronDown,
   Download, Radar, Search, SlidersHorizontal,
@@ -48,7 +49,7 @@ const STAGES = [
 function OrbitalIllustration({ active }: { active: boolean }) {
   const reduced = useReducedMotion();
   const sceneRef = useRef<HTMLDivElement>(null);
-  const [lite, setLite] = useState(false);
+  const lite = useLiteLanding();
   const { scrollYProgress } = useScroll({
     target: sceneRef,
     offset: ["start end", "end start"],
@@ -63,14 +64,6 @@ function OrbitalIllustration({ active }: { active: boolean }) {
   const lightY = useSpring(pointerY, { stiffness: 180, damping: 23 });
   const highlight = useMotionTemplate`radial-gradient(circle at ${lightX}% ${lightY}%, rgba(119,232,255,.30), rgba(67,155,255,.12) 18%, transparent 46%)`;
   const [hovered, setHovered] = useState(false);
-
-  useEffect(() => {
-    const query = window.matchMedia("(max-width: 767px), (prefers-reduced-motion: reduce)");
-    const update = () => setLite(query.matches);
-    update();
-    query.addEventListener("change", update);
-    return () => query.removeEventListener("change", update);
-  }, []);
 
   return (
     <div
@@ -95,7 +88,7 @@ function OrbitalIllustration({ active }: { active: boolean }) {
         <div className="midnight-orb-aura absolute inset-[5%] rounded-full" />
         <div className="midnight-orb-iris absolute inset-[10%] rounded-full" />
         <div className="midnight-orb-core absolute inset-0">
-          <CrystalizedBall
+          {lite ? <div aria-hidden="true" className="leadgen-lite-orb" /> : <CrystalizedBall
             preset="abyss"
             color="#41D9FF"
             theme="dark"
@@ -112,7 +105,7 @@ function OrbitalIllustration({ active }: { active: boolean }) {
             flares={0.72}
             haze={0.42}
             className="h-full w-full"
-          />
+          />}
         </div>
         <motion.div aria-hidden="true" className="cyan-orb-highlight absolute inset-[11%] rounded-full" style={{ background: highlight }} animate={{ opacity: hovered && !reduced && !lite ? 1 : 0 }} transition={{ duration: .24 }} />
         <div className="midnight-orb-orbit absolute inset-[9%] rounded-full" />
@@ -154,7 +147,9 @@ function csvEscape(value: string) {
 }
 
 export function DiscoveryWorkflow() {
-  const reduceMotion = useReducedMotion();
+  const prefersReduced = useReducedMotion();
+  const lite = useLiteLanding();
+  const reduceMotion = prefersReduced || lite;
   const [sampleIndex, setSampleIndex] = useState(0);
   const [stage, setStage] = useState(0);
   const [searching, setSearching] = useState(false);
@@ -266,7 +261,7 @@ export function DiscoveryWorkflow() {
             <OrbitalIllustration active={searching} />
           </div>
 
-          <motion.div initial={reduceMotion ? false : { opacity: 0, x: 35, scale: .96 }} whileInView={{ opacity: 1, x: 0, scale: 1 }} viewport={{ once: false, amount: .18 }} transition={{ type: "spring", stiffness: 170, damping: 24 }} className="cyan-reveal-panel midnight-manifest relative z-10 flex min-h-[270px] flex-col border border-[#677F8D]/45 bg-[#09161F]/90 p-4 shadow-[0_18px_70px_#020B1055] sm:p-5 lg:min-h-[330px]">
+          <motion.div initial={reduceMotion ? false : { opacity: 0, x: 35, scale: .96 }} whileInView={{ opacity: 1, x: 0, scale: 1 }} viewport={{ once: lite, amount: .18 }} transition={{ type: "spring", stiffness: 170, damping: 24 }} className="cyan-reveal-panel midnight-manifest relative z-10 flex min-h-[270px] flex-col border border-[#677F8D]/45 bg-[#09161F]/90 p-4 shadow-[0_18px_70px_#020B1055] sm:p-5 lg:min-h-[330px]">
             <div className="mb-3 flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-[0.15em] text-[#AFC2CC]">
               <span>{stage === 0 ? "Discovery manifest" : stage === 1 ? "Contact qualification" : "Export manifest"}</span>
               <span>CSV / DEMO</span>

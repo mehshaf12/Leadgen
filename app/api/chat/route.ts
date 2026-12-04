@@ -19,6 +19,7 @@ const bodySchema = z.object({
   message: z.string().trim().min(1).max(3000),
   conversationId: z.string().cuid().optional().nullable(),
   action: actionSchema.optional(),
+  requestId: z.string().uuid().optional(),
 });
 const routes = {dashboard:"/dashboard",favorites:"/dashboard/favorites",insights:"/dashboard/insights",account:"/dashboard/account"};
 function line(type:string,data:unknown) {return JSON.stringify({type,data})+"\n";}
@@ -226,6 +227,7 @@ export async function POST(request:NextRequest) {
           request.signal.throwIfAborted();
           controller.enqueue(encoder.encode(line(type,value)));
         }
+        let stage="admitted";
         try {
           emit("conversation",{conversationId:conversation.id});
           emit("status","Reading your request");
@@ -235,10 +237,11 @@ export async function POST(request:NextRequest) {
           let history: {role:string;text:string}[] | undefined;
           const replies:string[]=[];
           const events: {name?:string;result?:{items?:unknown[];total?:number};proposal?:unknown;navigation?:string}[]=[];
-          const payload:Record<string,unknown>={};
+          const payload:Record<string,unknown>=data.requestId ? {requestId:data.requestId} : {};
           let withdraw=false;
           const queue: {part:string; planned?:Decision}[]=parts.map(part=>({part}));
           for (const {part,planned} of queue) {
+            stage="plan";
             let decision=planned ?? (data.action ? actionToDecision(data.action) : localDecision(part,state));
             if (data.action==="prepare_scrape" && decision) decision.contextMode="refine";
             if (!decision) {
@@ -268,6 +271,7 @@ export async function POST(request:NextRequest) {
             }
             trace.mark("intent");
             emit("status",decision.intent==="scrape"?"Preparing your request":"Checking your request");
+            stage="tool";
             const output=await execute(decision,state,scope,part);
             trace.mark("tool");
             if (decision.intent==="cancel" || (decision.intent==="scrape" && (!state.proposalId || output.state.proposalId!==state.proposalId))) withdraw=true;
@@ -283,6 +287,7 @@ export async function POST(request:NextRequest) {
           }
           const reply=replies.join("\n\n");
           request.signal.throwIfAborted();
+          stage="persist";
           const saved=await prisma.$transaction(async tx=>{
             const revoked:string[]=[];
             if (withdraw) {
@@ -302,7 +307,7 @@ export async function POST(request:NextRequest) {
             }
             const messages=await tx.leadgenChatMessage.createManyAndReturn({
               data:[
-                {conversationId:conversation.id,role:"user",text:data.message},
+                {conversationId:conversation.id,role:"user",text:data.message,...(data.requestId?{payload:{requestId:data.requestId}}:{})},
                 {conversationId:conversation.id,role:"assistant",text:reply,payload:payload as Prisma.InputJsonValue},
               ], select:{id:true,role:true},
             });
@@ -316,13 +321,18 @@ export async function POST(request:NextRequest) {
           trace.mark("persist");
           lockedId=null;lockVersion=null;lockTime=null;
           outcome="success";
+          stage="delivery";
           emit("conversation",{conversationId:conversation.id,userMessageId:saved.u.id,assistantMessageId:saved.a.id});
           if (saved.revoked.length) emit("withdrawn",saved.revoked);
           for (const tool of events) emit("tool",tool);
           emit("text",reply);
           emit("done",{});
         } catch(error) {
-          outcome="failed";
+          if (stage!=="delivery") outcome="failed";
+          const errorCode=error && typeof error==="object" && "code" in error ? String(error.code) : "";
+          const providerStatus=error && typeof error==="object" && "status" in error ? Number(error.status) : 0;
+          // Log only allowlisted diagnostic metadata; never error messages, prompts or secrets.
+          console.warn("[chat:turn]", {stage, requestId:data.requestId, code:/^P\d{4}$/.test(errorCode)?errorCode:undefined, status:Number.isInteger(providerStatus)&&providerStatus>=400&&providerStatus<=599?providerStatus:undefined, aborted:request.signal.aborted});
           if (!request.signal.aborted) {
             const limited=error && typeof error==="object" && "status" in error && error.status===429;
             emit("error",limited?"Gemini quota is temporarily exhausted. Try again later.":"I couldn’t finish this request. Check the chat history before retrying.");

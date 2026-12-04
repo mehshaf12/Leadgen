@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useLiteLanding } from "./use-lite-landing";
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowUpRight, ChevronRight, Sparkles } from "lucide-react";
 import Hero from "@/components/marketing/hero";
@@ -15,10 +16,11 @@ interface LandingPageProps { isAuthenticated?: boolean; metrics?: PlatformMetric
 
 export function LandingPage({ isAuthenticated = false, metrics = null }: LandingPageProps) {
   const reduced = useReducedMotion();
+  const lite = useLiteLanding();
   return (
     <>
       <SceneBackground />
-      <div id="home" className="midnight-marketing midnight-editorial relative z-10 min-h-full text-[#E9EFF2]">
+      <div id="home" className="leadgen-landing midnight-marketing midnight-editorial relative z-10 min-h-full text-[#E9EFF2]">
         <NavBar isAuthenticated={isAuthenticated} />
         <Hero isAuthenticated={isAuthenticated} />
 
@@ -32,13 +34,13 @@ export function LandingPage({ isAuthenticated = false, metrics = null }: Landing
         <section id="cinematic-finale" className="midnight-final-section relative overflow-hidden border-y border-[#68899D]/25 px-4 py-12 sm:px-6 lg:py-28">
           <div aria-hidden className="midnight-final-glow pointer-events-none absolute inset-0" />
           <div className="midnight-final-panel relative mx-auto max-w-[1100px] border border-[#6E8D9F]/35 bg-[#0C2027]/85 px-4 py-8 text-center sm:px-10 sm:py-20">
-            <motion.div initial={reduced ? false : { opacity: 0, y: 35, filter: "blur(9px)" }} whileInView={{ opacity: 1, y: 0, filter: "blur(0px)" }} viewport={{ once: false, amount: .15 }} transition={{ duration: 0.6 }}>
+            <motion.div initial={reduced || lite ? false : { opacity: 0, y: 35, filter: "blur(9px)" }} whileInView={{ opacity: 1, y: 0, filter: "blur(0px)" }} viewport={{ once: lite, amount: .15 }} transition={{ duration: 0.6 }}>
               <div className="mx-auto mb-7 flex size-12 items-center justify-center border border-[#759DB3]/45 bg-[#17252E]/45"><Sparkles className="size-5 text-[#91E9FF]" /></div>
               <p className="mb-5 font-mono text-[10px] uppercase tracking-[0.22em] text-[#A3BFCE]">YOUR NEXT MARKET IS OUT THERE</p>
               <h2 className="sr-only">Ready to fill your pipeline?</h2>
               <div className="midnight-warp-stage relative mx-auto w-full max-w-[950px]">
                 <div aria-hidden="true" className="midnight-warp-aura pointer-events-none absolute inset-0" />
-                <WarpText
+                {lite ? <div aria-hidden="true" className="relative mx-auto flex min-h-[145px] max-w-full items-center justify-center font-display text-[clamp(2.2rem,8vw,4rem)] leading-tight text-[#ECF8FF]">Ready to fill your pipeline?</div> : <WarpText
                   text="Ready to fill your pipeline?"
                   color="#ECF8FF"
                   fontFamily="var(--font-display), Georgia, serif"
@@ -53,7 +55,7 @@ export function LandingPage({ isAuthenticated = false, metrics = null }: Landing
                   refraction={0.016}
                   ripple
                   style={{ width: "100%", height: "clamp(145px, 21vw, 245px)", minHeight: "145px" }}
-                />
+                />}
               </div>
               <p className="mx-auto -mt-3 mb-2 font-mono text-[10px] tracking-[0.26em] text-[#D3B9F3] sm:text-xs">YOUR NEXT CONVERSATION STARTS HERE</p>
               <p className="mx-auto mt-6 max-w-lg text-sm leading-7 text-[#ACB8BE] sm:text-base">LeadGen brings business discovery, contact signals and export into one workspace.</p>

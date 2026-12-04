@@ -67,6 +67,7 @@ export default function Hero({ isAuthenticated = false }: { isAuthenticated?: bo
 
   useEffect(() => {
     const onMove = (event: globalThis.PointerEvent) => {
+      if (event.pointerType === "touch") return;
       cursorX.set(event.clientX);
       cursorY.set(event.clientY);
       setCursorHot(isInteractiveTarget(event.target, sectionRef.current));
@@ -117,7 +118,7 @@ export default function Hero({ isAuthenticated = false }: { isAuthenticated?: bo
       tabIndex={0}
       role="region"
       aria-label="LeadGen product introduction. Hold or press Space or Enter to preview the product walkthrough."
-      className="relative isolate flex min-h-[100svh] items-center overflow-visible px-4 pb-12 pt-24 sm:overflow-clip sm:pt-32 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cyan-200/40 sm:px-6 sm:pb-20 md:px-10 md:pb-28 lg:px-16 select-none touch-pan-y"
+      className="relative isolate flex min-h-[100svh] items-center overflow-clip px-4 pb-12 pt-24 sm:overflow-clip sm:pt-32 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cyan-200/40 sm:px-6 sm:pb-20 md:px-10 md:pb-28 lg:px-16 select-none touch-pan-y"
       style={{ WebkitTouchCallout: 'default' }}
       onPointerDown={startHold}
       onPointerUp={endHold}
@@ -126,14 +127,14 @@ export default function Hero({ isAuthenticated = false }: { isAuthenticated?: bo
       onKeyDown={onKeyDown}
       onKeyUp={onKeyUp}
     >
-      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
+      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden sm:overflow-visible">
         <motion.div
-          className="absolute -left-48 top-1/4 h-[36rem] w-[36rem] rounded-full bg-cyan-400/[0.14] blur-[105px]"
+          className="hidden sm:block absolute -left-48 top-1/4 h-[36rem] w-[36rem] rounded-full bg-cyan-400/[0.14] blur-[105px]"
           animate={reduceMotion ? undefined : { x: [0, 70, 0], y: [0, -45, 0] }}
           transition={{ duration: 19, repeat: Infinity, ease: 'easeInOut' }}
         />
         <motion.div
-          className="absolute -right-48 bottom-1/4 h-[32rem] w-[32rem] rounded-full bg-cyan-400/[0.08] blur-[105px]"
+          className="hidden sm:block absolute -right-48 bottom-1/4 h-[32rem] w-[32rem] rounded-full bg-cyan-400/[0.08] blur-[105px]"
           animate={reduceMotion ? undefined : { x: [0, -55, 0], y: [0, 45, 0] }}
           transition={{ duration: 23, repeat: Infinity, ease: 'easeInOut' }}
         />
@@ -141,7 +142,7 @@ export default function Hero({ isAuthenticated = false }: { isAuthenticated?: bo
         <div className="absolute inset-0 opacity-[0.05] [background-image:url('data:image/svg+xml,%3Csvg_xmlns=%27http://www.w3.org/2000/svg%27_width=%27160%27_height=%27160%27%3E%3Cfilter_id=%27n%27%3E%3CfeTurbulence_type=%27fractalNoise%27_baseFrequency=%270.8%27_numOctaves=%273%27_stitchTiles=%27stitch%27/%3E%3C/filter%3E%3Crect_width=%27100%25%27_height=%27100%25%27_filter=%27url(%23n)%27_opacity=%270.6%27/%3E%3C/svg%3E')]" />
       </div>
 
-      <div className="mx-auto flex w-full max-w-7xl flex-col items-center text-center">
+      <div className="mx-auto flex w-full min-w-0 max-w-7xl flex-col items-center text-center">
         <motion.div
           initial={{ opacity: 0, y: 20, height: 'auto' }}
           animate={{

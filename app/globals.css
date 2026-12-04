@@ -945,3 +945,21 @@ html, .dashboard-scope, #mobile-navigation, .midnight-chat-panel, .midnight-chat
   0%, 23%, 100% { transform: scale(.82); }
   10% { transform: rotate(16deg) scale(1.22); }
 }
+
+/* Mobile landing: bounded content + composited, non-WebGL background. */
+.leadgen-lite-scene { height: 100svh; width: 100%; background: radial-gradient(ellipse at 50% 42%, #102b42, #050811 75%); }
+.leadgen-lite-rings { background: radial-gradient(ellipse at 52% 50%, transparent 36%, #3475a92a 37%, #66c7fa65 37.5%, transparent 39%, transparent 49%, #3876ad40 50%, transparent 51%, transparent 63%, #28598535 64%, transparent 65%); }
+.leadgen-lite-globe, .leadgen-lite-orb { aspect-ratio: 1; border-radius: 50%; border: 1px solid #87ddff9c; background: radial-gradient(circle, #8adaff45 0.5px, transparent 1px) 0 0 / 9px 9px, radial-gradient(circle at 32% 24%, #26567775, transparent 55%), radial-gradient(circle at 50% 50%, #122c41, #071323 66%, #4ea8c380 97%); box-shadow: 0 0 22px #53caff50, inset 0 0 28px #6ddcff45; }
+.leadgen-lite-globe { width: min(86vw, 500px); opacity: .82; }
+.leadgen-lite-orb { position: absolute; inset: 11%; }
+@media (max-width: 767px) {
+  .leadgen-landing { width: 100%; max-width: 100%; min-width: 0; overflow-x: clip; }
+  .leadgen-landing > section, .leadgen-landing > div, .leadgen-landing > footer { min-width: 0; max-width: 100%; }
+  .leadgen-landing .cinema-agent .grid, .leadgen-landing .midnight-discovery .grid { min-width: 0; }
+  .leadgen-landing .cinema-agent .grid > *, .leadgen-landing .midnight-discovery .grid > * { min-width: 0; max-width: 100%; }
+  .leadgen-landing .cinema-agent-console, .leadgen-landing .midnight-manifest { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+  .leadgen-landing .cinema-metrics-light, .leadgen-landing .cinema-console-scan, .leadgen-landing .cinema-agent-console::before, .leadgen-landing .cinematic-scanlines { animation: none; }
+  .leadgen-landing .midnight-orb-core, .leadgen-landing .midnight-orb-anchor { filter: none; }
+  .leadgen-landing .midnight-orb-orbit, .leadgen-landing .midnight-orb-orbit-reverse { animation: none; }
+  .leadgen-landing header { max-width: 100%; }
+}

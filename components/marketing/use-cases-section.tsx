@@ -415,7 +415,7 @@ const TEXT_SHADOW = "[text-shadow:0_1px_14px_rgba(0,0,0,0.9),0_0_2px_rgba(0,0,0,
 function CinematicHeadline({ text, stacked = false, active = true }: { text: string; stacked?: boolean; active?: boolean }) {
   const reduced = useReducedMotion();
   return (
-    <motion.h3 aria-label={text} initial={reduced ? false : "hidden"} animate={reduced ? "show" : stacked ? undefined : active ? "show" : "hidden"} whileInView={stacked && !reduced ? "show" : undefined} viewport={{ once: false, amount: .2 }} variants={{ hidden: {}, show: { transition: { staggerChildren: reduced ? 0 : .065 } } }} className={`font-display text-white ${TEXT_SHADOW} ${stacked ? "max-w-[24ch] text-[clamp(1.5rem,6.7vw,2.1rem)] leading-[1.08] sm:max-w-none sm:text-4xl" : "text-[clamp(1.7rem,3vw,3rem)] leading-[1.08]"}`}>
+    <motion.h3 aria-label={text} initial={reduced ? false : "hidden"} animate={reduced ? "show" : stacked ? undefined : active ? "show" : "hidden"} whileInView={stacked && !reduced ? "show" : undefined} viewport={{ once: stacked, amount: .2 }} variants={{ hidden: {}, show: { transition: { staggerChildren: reduced ? 0 : .065 } } }} className={`font-display text-white ${TEXT_SHADOW} ${stacked ? "max-w-[24ch] text-[clamp(1.5rem,6.7vw,2.1rem)] leading-[1.08] sm:max-w-none sm:text-4xl" : "text-[clamp(1.7rem,3vw,3rem)] leading-[1.08]"}`}>
       <span aria-hidden="true">{text.split(" ").map((word, i) => <span key={i} ><motion.span className="inline-block" variants={{ hidden: { opacity: .55, y: reduced ? 0 : 15 }, show: { opacity: 1, y: 0, transition: { duration: reduced ? 0 : .5, ease: [0.16, 1, 0.3, 1] } } }}>{word}</motion.span>{i < text.split(" ").length - 1 ? " " : ""}</span>)}</span>
     </motion.h3>
   );
@@ -669,7 +669,7 @@ function StackedUseCases() {
     <div className="usecase-cinema-stack mx-auto max-w-2xl flex-col gap-4 px-3 pb-8 pt-4 sm:gap-8 sm:px-6 sm:pb-12 sm:pt-6">
       <div className="flex items-center gap-2 border-b border-[#91e9ff]/20 pb-2 font-mono text-[10px] uppercase tracking-[.19em] text-[#a4c6dd]"><span className="h-px w-6 bg-[#91e9ff]" /> Use cases</div>
       {USE_CASES.map((useCase, index) => (
-        <motion.article key={useCase.id} id={`use-case-${useCase.id}`} data-use-case-anchor={`use-case-${useCase.id}`} initial={reduced ? false : { opacity: .65, y: 26, scale: .97 }} whileInView={{ opacity: 1, y: 0, scale: 1 }} viewport={{ once: false, amount: .12 }} transition={{ duration: reduced ? 0 : .65, ease: [0.16, 1, 0.3, 1] }} className="usecase-cinema-card relative scroll-mt-24 min-w-0 rounded-2xl border border-border/70 bg-card/35 p-3 sm:p-4">
+        <motion.article key={useCase.id} id={`use-case-${useCase.id}`} data-use-case-anchor={`use-case-${useCase.id}`} initial={reduced ? false : { opacity: .65, y: 26, scale: .97 }} whileInView={{ opacity: 1, y: 0, scale: 1 }} viewport={{ once: true, amount: .12 }} transition={{ duration: reduced ? 0 : .65, ease: [0.16, 1, 0.3, 1] }} className="usecase-cinema-card relative scroll-mt-24 min-w-0 rounded-2xl border border-border/70 bg-card/35 p-3 sm:p-4">
           <div className="mb-2 flex items-center gap-2 text-[10px] font-medium uppercase tracking-[0.16em] text-accent-violet sm:mb-4">
             <span className="tabular-nums">0{index + 1} / 0{USE_CASES.length}</span>
             <span className="h-px w-6 bg-accent-violet/50" />
