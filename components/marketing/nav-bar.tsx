@@ -88,7 +88,7 @@ interface NavBarProps {
 
 // Replace this with your actual public GitHub repository URL.
 const GITHUB_REPO_URL =
-  "https://github.com/mehshaf12";
+  "https://github.com/mehshaf12/Leadgen";
 
 const GITHUB_STAR_PARTICLES = [
   { x: -10, y: -10, rotate: -35, delay: 0 },
