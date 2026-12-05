@@ -207,7 +207,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         if (!existing) {
           // Portfolio spend guard: an attacker with many Google accounts cannot
           // create unlimited 50-lead workspaces in a single day.
-          await enforceSecurityRateLimit("google-signup-global", "global", 5, 86_400_000);
+          await enforceSecurityRateLimit("google-signup-global", "global", 100, 86_400_000);
         }
       } catch (error) {
         console.error("[auth] signIn() status check failed");

@@ -45,7 +45,7 @@ export async function completePasswordSignup(email: string, password: string, ne
       if (await tx.user.findFirst({ where, select: { id: true } })) throw new SignupError(409, UNAVAILABLE_EMAIL);
       // Preserve the existing portfolio-wide 5 new accounts/day spend guard.
       // Scope name is kept for compatibility with the existing Google signup counter.
-      await enforceSecurityRateLimitInTx(tx, "google-signup-global", "global", 5, 86_400_000);
+      await enforceSecurityRateLimitInTx(tx, "google-signup-global", "global", 100, 86_400_000);
       await tx.user.create({ data: {
         email, name, passwordHash, emailVerified: null, role: "OWNER",
         organization: { create: { name: `${name}'s organization`, slug } },
