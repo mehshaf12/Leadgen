@@ -13,6 +13,7 @@ import {
   BriefcaseBusiness,
   ChevronDown,
   Command,
+  Download,
   House,
   LayoutDashboard,
   Loader2,
@@ -31,6 +32,7 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { UsageBar, UsageBarSkeleton } from "@/components/ui/usage-bar";
+import { usePwaInstall } from "@/components/pwa/pwa-runtime";
 
 const USE_CASES = [
   {
@@ -294,6 +296,22 @@ function GitHubStarButton({
   );
 }
 
+/** The same install entry point on desktop and mobile. No automatic prompts. */
+function InstallAppLink({ onClick }: { onClick: () => void }) {
+  return (
+    <Link
+      href="/install"
+      prefetch={false}
+      onClick={onClick}
+      aria-label="Install LeadGen app"
+      className="group/install inline-flex h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-accent-cyan/30 bg-accent-cyan/[0.08] px-2.5 text-[12px] font-semibold text-accent-cyan transition-colors hover:border-accent-cyan/60 hover:bg-accent-cyan/[0.15] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/70 lg:h-9 lg:px-3"
+    >
+      <Download aria-hidden="true" className="size-4 shrink-0 motion-safe:transition-transform motion-safe:group-hover/install:translate-y-0.5" />
+      <span>Install<span className="hidden min-[390px]:inline"> app</span></span>
+    </Link>
+  );
+}
+
 export function NavBar({
   isAuthenticated = false,
   user: userProp = null,
@@ -313,6 +331,7 @@ export function NavBar({
   const navRef = useRef<HTMLDivElement | null>(null);
   const pendingUseCaseRef = useRef<UseCase | null>(null);
 
+  const { installed: pwaInstalled } = usePwaInstall();
   const pathname = usePathname();
   const reduceMotion = useReducedMotion();
 
@@ -500,8 +519,8 @@ export function NavBar({
         <div
           className={`glass relative mx-auto flex max-w-5xl items-center justify-between rounded-2xl border px-3.5 transition-[height,background-color,box-shadow,border-color] duration-300 sm:px-4 ${
             scrolled
-              ? "h-[50px] md:h-[52px] border-white/15 bg-background/85 shadow-xl shadow-black/35 backdrop-blur-2xl"
-              : "h-[52px] md:h-[60px] border-white/10 shadow-2xl shadow-black/25"
+              ? "h-[50px] lg:h-[52px] border-white/15 bg-background/85 shadow-xl shadow-black/35 backdrop-blur-2xl"
+              : "h-[52px] lg:h-[60px] border-white/10 shadow-2xl shadow-black/25"
           }`}
           style={{
             borderColor: scrolled
@@ -528,7 +547,7 @@ export function NavBar({
             onMouseLeave={() => setBrandHovered(false)}
             onFocus={() => setBrandHovered(true)}
             onBlur={() => setBrandHovered(false)}
-            className="group relative z-10 flex min-w-[156px] items-center gap-2.5 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-accent-violet/70"
+            className="group relative z-10 flex min-w-0 items-center gap-2.5 rounded-xl min-[390px]:min-w-[156px] outline-none focus-visible:ring-2 focus-visible:ring-accent-violet/70"
           >
             <motion.span
               className="relative flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-white/[0.06]"
@@ -634,7 +653,7 @@ export function NavBar({
           {/* Desktop navigation */}
           <nav
             aria-label="Main navigation"
-            className="hidden items-center gap-1 md:flex"
+            className="hidden items-center gap-1 lg:flex"
           >
             {/* NEW: Home button */}
             <Link
@@ -694,9 +713,10 @@ export function NavBar({
           </nav>
 
           {/* Desktop actions */}
-          <div className="hidden items-center gap-1.5 md:flex">
+          <div className="hidden items-center gap-1.5 lg:flex">
             {/* NEW: Animated GitHub star button */}
             <GitHubStarButton reduceMotion={Boolean(reduceMotion)} />
+            {!pwaInstalled && <InstallAppLink onClick={closeMenus} />}
 
             {isAuthenticated ? (
               <>
@@ -753,43 +773,46 @@ export function NavBar({
             )}
           </div>
 
-          {/* Mobile menu toggle */}
-          <button
-            type="button"
-            onClick={() => {
-              setUseCasesOpen(false);
-              setAccountOpen(false);
-              setMobileOpen((open) => !open);
-            }}
-            className="relative z-10 flex size-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-muted-foreground transition-colors hover:bg-white/[0.09] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-violet/70 md:hidden"
-            aria-label={mobileOpen ? "Close menu" : "Open menu"}
-            aria-expanded={mobileOpen}
-            aria-controls="mobile-navigation"
-          >
-            <AnimatePresence mode="wait" initial={false}>
-              {mobileOpen ? (
-                <motion.span
-                  key="close"
-                  initial={{ rotate: -70, opacity: 0 }}
-                  animate={{ rotate: 0, opacity: 1 }}
-                  exit={{ rotate: 70, opacity: 0 }}
-                  transition={transition}
-                >
-                  <X className="size-4" />
-                </motion.span>
-              ) : (
-                <motion.span
-                  key="menu"
-                  initial={{ rotate: 70, opacity: 0 }}
-                  animate={{ rotate: 0, opacity: 1 }}
-                  exit={{ rotate: -70, opacity: 0 }}
-                  transition={transition}
-                >
-                  <Menu className="size-4" />
-                </motion.span>
-              )}
-            </AnimatePresence>
-          </button>
+          {/* Mobile actions: install remains visible without opening the menu. */}
+          <div className="relative z-10 ml-2 flex shrink-0 items-center gap-1.5 lg:hidden">
+            {!pwaInstalled && <InstallAppLink onClick={closeMenus} />}
+            <button
+              type="button"
+              onClick={() => {
+                setUseCasesOpen(false);
+                setAccountOpen(false);
+                setMobileOpen((open) => !open);
+              }}
+              className="relative z-10 flex size-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-muted-foreground transition-colors hover:bg-white/[0.09] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-violet/70 lg:hidden"
+              aria-label={mobileOpen ? "Close menu" : "Open menu"}
+              aria-expanded={mobileOpen}
+              aria-controls="mobile-navigation"
+            >
+              <AnimatePresence mode="wait" initial={false}>
+                {mobileOpen ? (
+                  <motion.span
+                    key="close"
+                    initial={{ rotate: -70, opacity: 0 }}
+                    animate={{ rotate: 0, opacity: 1 }}
+                    exit={{ rotate: 70, opacity: 0 }}
+                    transition={transition}
+                  >
+                    <X className="size-4" />
+                  </motion.span>
+                ) : (
+                  <motion.span
+                    key="menu"
+                    initial={{ rotate: 70, opacity: 0 }}
+                    animate={{ rotate: 0, opacity: 1 }}
+                    exit={{ rotate: -70, opacity: 0 }}
+                    transition={transition}
+                  >
+                    <Menu className="size-4" />
+                  </motion.span>
+                )}
+              </AnimatePresence>
+            </button>
+          </div>
         </div>
 
         {/* Desktop use-cases panel */}
@@ -824,7 +847,7 @@ export function NavBar({
                     }
               }
               transition={transition}
-              className="glass mx-auto mt-2 hidden w-full max-w-3xl overflow-hidden rounded-2xl border border-white/10 bg-background/90 shadow-2xl shadow-black/40 backdrop-blur-2xl md:block"
+              className="glass mx-auto mt-2 hidden w-full max-w-3xl overflow-hidden rounded-2xl border border-white/10 bg-background/90 shadow-2xl shadow-black/40 backdrop-blur-2xl lg:block"
             >
               <div className="grid lg:grid-cols-[0.72fr_1.28fr]">
                 <div className="relative flex flex-col justify-between overflow-hidden border-b border-white/10 p-4 lg:border-b-0 lg:border-r">
@@ -915,7 +938,7 @@ export function NavBar({
         {/* Desktop account menu */}
         <AnimatePresence>
           {isAuthenticated && accountOpen && (
-            <div className="mx-auto mt-2 hidden max-w-5xl justify-end md:flex">
+            <div className="mx-auto mt-2 hidden max-w-5xl justify-end lg:flex">
               <motion.div
                 id="account-menu"
                 role="menu"
@@ -1040,7 +1063,7 @@ export function NavBar({
               exit={reduceMotion ? undefined : { opacity: 0, y: -8, scale: 0.97 }}
               transition={transition}
               style={{ maxHeight: "min(68dvh, 440px, calc(100dvh - 80px))" }}
-              className="glass ml-auto mt-1.5 w-full max-w-[360px] origin-top-right overflow-x-hidden overflow-y-auto overscroll-contain rounded-xl border border-white/10 bg-background/95 p-2 shadow-2xl shadow-black/40 backdrop-blur-2xl md:hidden"
+              className="glass ml-auto mt-1.5 w-full max-w-[360px] origin-top-right overflow-x-hidden overflow-y-auto overscroll-contain rounded-xl border border-white/10 bg-background/95 p-2 shadow-2xl shadow-black/40 backdrop-blur-2xl lg:hidden"
             >
               <nav aria-label="Mobile navigation" className="flex flex-col gap-1">
                 <div className="grid grid-cols-2 gap-1">

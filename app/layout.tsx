@@ -1,4 +1,5 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import { PwaRuntime } from "@/components/pwa/pwa-runtime";
 import { Inter_Tight, Space_Grotesk, Syne } from "next/font/google";
 import localFont from "next/font/local";
 import "./globals.css";
@@ -37,7 +38,11 @@ export const metadata: Metadata = {
   title: "LeadGen — B2B Lead Generation & Enrichment",
   description:
     "Find, enrich, and manage B2B leads with automated discovery and contact enrichment.",
+  appleWebApp: { capable: true, title: "LeadGen", statusBarStyle: "default" },
+  icons: { apple: [{ url: "/pwa/apple-touch-icon.png", sizes: "180x180", type: "image/png" }] },
 };
+
+export const viewport: Viewport = { themeColor: "#0b101c" };
 
 export default function RootLayout({
   children,
@@ -51,6 +56,7 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col font-sans bg-background text-foreground">
         {children}
+        <PwaRuntime />
       </body>
     </html>
   );
