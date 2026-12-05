@@ -29,8 +29,8 @@ export function validateNewPassword(value: unknown): string {
  * Email ownership is NOT verified. Existing users and OAuth accounts are never merged.
  */
 export async function completePasswordSignup(email: string, password: string, network: string): Promise<void> {
-  await enforceSecurityRateLimit("password-signup-network", network, 100, 60 * 60_000);
-  await enforceSecurityRateLimit("password-signup-email", email, 15, 60 * 60_000);
+  await enforceSecurityRateLimit("password-signup-network", network, 20, 60 * 60_000);
+  await enforceSecurityRateLimit("password-signup-email", email, 5, 60 * 60_000);
   if (isAdminEmail(email)) throw new SignupError(409, UNAVAILABLE_EMAIL);
   const where = { email: { equals: email, mode: "insensitive" as const } };
   const existing = await prisma.user.findFirst({ where, select: { id: true } });
@@ -43,9 +43,9 @@ export async function completePasswordSignup(email: string, password: string, ne
       // Recheck inside the transaction, and rely on the unique email constraint
       // to prevent concurrent signup or Google OAuth from creating duplicate users.
       if (await tx.user.findFirst({ where, select: { id: true } })) throw new SignupError(409, UNAVAILABLE_EMAIL);
-      // Preserve the portfolio-wide 100 new accounts/day spend guard.
+      // Preserve the existing portfolio-wide 5 new accounts/day spend guard.
       // Scope name is kept for compatibility with the existing Google signup counter.
-      await enforceSecurityRateLimitInTx(tx, "google-signup-global", "global", 100, 86_400_000);
+      await enforceSecurityRateLimitInTx(tx, "google-signup-global", "global", 5, 86_400_000);
       await tx.user.create({ data: {
         email, name, passwordHash, emailVerified: null, role: "OWNER",
         organization: { create: { name: `${name}'s organization`, slug } },

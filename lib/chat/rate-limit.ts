@@ -4,7 +4,7 @@ import { SecurityRateLimitError, validatedKey } from "@/lib/security/rate-limit"
 import { ChatAccessError } from "./access";
 
 export async function checkChatRate(userId: string) {
-  const key = validatedKey("chat-global-day", "global", 3000, 86_400_000);
+  const key = validatedKey("chat-global-day", "global", 300, 86_400_000);
   const now = Date.now();
   const minute = new Date(now - 60_000);
   const day = new Date(now - 86_400_000);
@@ -13,8 +13,8 @@ export async function checkChatRate(userId: string) {
   const admission = await prisma.$transaction(async tx => {
     const [row] = await tx.$queryRaw<{ userOk: boolean; globalOk: boolean }[]>`
       WITH usage AS (
-        SELECT COUNT(*) FILTER (WHERE "createdAt" >= ${minute}) < 30
-          AND COUNT(*) < 300 AS allowed
+        SELECT COUNT(*) FILTER (WHERE "createdAt" >= ${minute}) < 8
+          AND COUNT(*) < 60 AS allowed
         FROM "ChatRateEvent"
         WHERE "userId" = ${userId} AND "createdAt" >= ${day}
       ), personal AS (
@@ -24,12 +24,12 @@ export async function checkChatRate(userId: string) {
         INSERT INTO "SecurityRateEvent" ("id","key")
         SELECT ${randomUUID()}, ${key} FROM personal
         WHERE (SELECT COUNT(*) FROM "SecurityRateEvent" WHERE "key" = ${key}
-          AND "createdAt" >= ${day}) < 3000 RETURNING 1
+          AND "createdAt" >= ${day}) < 300 RETURNING 1
       )
       SELECT EXISTS(SELECT FROM personal) AS "userOk", EXISTS(SELECT FROM shared) AS "globalOk"
     `;
     return row;
   }, { isolationLevel: "Serializable", maxWait: 5000, timeout: 10000 });
-  if (!admission.userOk) throw new ChatAccessError(429, "Your chat message limit has been reached. Try again later.");
+  if (!admission.userOk) throw new ChatAccessError(429, "Chat limit reached. Try again later.");
   if (!admission.globalOk) throw new SecurityRateLimitError(86_400);
 }

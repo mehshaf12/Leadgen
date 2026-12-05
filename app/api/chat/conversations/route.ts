@@ -46,8 +46,8 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const scope = await chatAccess();
-    await enforceSecurityRateLimit("chat-new", scope.userId, 20, 60_000);
-    await enforceSecurityRateLimit("chat-new-day", scope.userId, 100, 86_400_000);
+    await enforceSecurityRateLimit("chat-new", scope.userId, 5, 60_000);
+    await enforceSecurityRateLimit("chat-new-day", scope.userId, 25, 86_400_000);
     const data = z.object({newChat:z.literal(true)}).safeParse(await readLimitedJson(req, 4096));
     if (!data.success) return NextResponse.json({error:"Invalid request"}, {status:400});
     const conversation = await prisma.leadgenChatConversation.create({data:{...scope,state:{}}});

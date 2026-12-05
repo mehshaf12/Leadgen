@@ -26,7 +26,7 @@ const CSV_COLUMNS = [
 export async function GET(request: NextRequest) {
   try {
     const { userId, organizationId } = await chatAccess(true);
-    await enforceSecurityRateLimit("export", userId, 30, 60_000);
+    await enforceSecurityRateLimit("export", userId, 10, 60_000);
 
     const { searchParams } = new URL(request.url);
     const idsParam = searchParams.get("ids");

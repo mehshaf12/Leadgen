@@ -10,7 +10,7 @@ function pakistanCity(location: string) {
 }
 
 export function mapsInput(keyword: string, location: string, limit: number) {
-  if (!keyword.trim() || !location.trim() || !Number.isInteger(limit) || limit < 1 || limit > 20)
+  if (!keyword.trim() || !location.trim() || !Number.isInteger(limit) || limit < 1 || limit > 10)
     throw new Error("Invalid maps request");
   const city = pakistanCity(location);
   return {

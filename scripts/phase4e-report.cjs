@@ -19,7 +19,7 @@ for (const line of bytes.toString(encoding).replace(/^\uFEFF/,'').split(/\r?\n/)
     const row = JSON.parse(raw);
     if (row.version !== 1 || !operations.has(row.operation) || !outcomes.has(row.outcome) || !finite(row.totalMs)) throw Error('invalid');
     const n = row.counts?.requested;
-    const suffix = row.operation === 'scrape_worker' ? ` / requested=${Number.isInteger(n) && n >= 1 && n <= 20 ? n : 'unknown'}` : ` / SDK calls=${row.geminiCalls === 0 ? 0 : row.geminiCalls === 1 ? 1 : 'other'}`;
+    const suffix = row.operation === 'scrape_worker' ? ` / requested=${Number.isInteger(n) && n >= 1 && n <= 10 ? n : 'unknown'}` : ` / SDK calls=${row.geminiCalls === 0 ? 0 : row.geminiCalls === 1 ? 1 : 'other'}`;
     const name = row.operation + suffix;
     if (!groups.has(name)) groups.set(name, []);
     groups.get(name).push(row);

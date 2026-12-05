@@ -10,7 +10,7 @@ type Lead = { id: string; name: string; category: string; city: string; rating: 
 type Proposal = { id: string; keyword: string; location: string; count: number; remaining: number; expiresAt: string };
 type JobInfo = { status: "PENDING" | "RUNNING" | "COMPLETED" | "FAILED"; resultCount: number; stale: boolean };
 type Message = { id: string; requestId?: string; serverId?: string; statusText?: string; role: "assistant" | "user"; text: string; results?: Lead[]; total?: number; proposal?: Proposal; jobId?: string; job?: JobInfo; error?: string };
-const initial: Message[] = [{ id: "welcome", role: "assistant", text: "Hi! I'm your LeadGen assistant. Ask me about saved leads, usage, insights, or start a scrape (1–20 leads)." }];
+const initial: Message[] = [{ id: "welcome", role: "assistant", text: "Hi! I'm your LeadGen assistant. Ask me about saved leads, usage, insights, or start a scrape (1–10 leads)." }];
 const id = () => crypto.randomUUID();
 
 const QUICK_ACTION_GROUPS = [
@@ -381,7 +381,7 @@ export function ChatWidget() {
 
                       {m.proposal && <div className="space-y-3 rounded-2xl border border-cyan-400/25 bg-gradient-to-br from-cyan-500/[.13] to-cyan-500/[.06] p-3.5">
                         <div className="flex items-center gap-2 text-[12px] font-semibold text-white"><span className="flex h-7 w-7 items-center justify-center rounded-lg border border-cyan-300/20 bg-cyan-400/15"><ShieldCheck size={15} className="text-cyan-200" /></span> Scrape approval</div>
-                        <div className="grid grid-cols-2 gap-2 rounded-xl border border-white/[.07] bg-black/20 p-3 text-[11px]"><div><span className="text-slate-500">Niche</span><p className="mt-1 break-words font-semibold text-slate-100">{m.proposal.keyword}</p></div><div><span className="text-slate-500">Location</span><p className="mt-1 break-words font-semibold text-slate-100">{m.proposal.location}</p></div><div><span className="text-slate-500">Max leads</span><p className="mt-1 font-semibold text-slate-100">{m.proposal.count} / 20</p></div><div><span className="text-slate-500">Capacity at proposal</span><p className="mt-1 font-semibold text-slate-100">{m.proposal.remaining}</p></div></div>
+                        <div className="grid grid-cols-2 gap-2 rounded-xl border border-white/[.07] bg-black/20 p-3 text-[11px]"><div><span className="text-slate-500">Niche</span><p className="mt-1 break-words font-semibold text-slate-100">{m.proposal.keyword}</p></div><div><span className="text-slate-500">Location</span><p className="mt-1 break-words font-semibold text-slate-100">{m.proposal.location}</p></div><div><span className="text-slate-500">Max leads</span><p className="mt-1 font-semibold text-slate-100">{m.proposal.count} / 10</p></div><div><span className="text-slate-500">Capacity at proposal</span><p className="mt-1 font-semibold text-slate-100">{m.proposal.remaining}</p></div></div>
                         {m.jobId ? <div className="space-y-2">
                           <div className={`flex items-start gap-2 text-[11px] leading-relaxed ${m.job?.status === "FAILED" || m.job?.stale ? "text-amber-200" : m.job?.status === "COMPLETED" ? "text-emerald-300" : "text-cyan-200"}`}>
                             {m.job?.status === "COMPLETED" ? <CheckCircle2 size={15} className="mt-0.5 shrink-0"/> : m.job?.status === "RUNNING" ? <Loader2 size={15} className="mt-0.5 shrink-0 animate-spin"/> : <Zap size={15} className="mt-0.5 shrink-0"/>}

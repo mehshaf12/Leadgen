@@ -1,3 +1,4 @@
+import { safeScrapeError } from "@/lib/scrape/safe-error-log";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { readLimitedJson, RequestSecurityError } from "@/lib/security/requests";
@@ -35,9 +36,8 @@ export async function POST(request:NextRequest) {
     return NextResponse.json(job,{status:202,headers:{"Cache-Control":"no-store"}});
   } catch (error) {
     if (error instanceof RequestSecurityError) return NextResponse.json({error:error.message},{status:error.status});
-    if (error instanceof ScrapeStartError) return NextResponse.json({error:error.message,code:error.code},{status:error.status});
-    if (error instanceof ChatAccessError) return NextResponse.json({error:error.message},{status:error.status});
-    console.error("[chat/confirm]");
+    if (error instanceof ChatAccessError || error instanceof ScrapeStartError) return NextResponse.json({error:error.message},{status:error.status});
+    console.error("[chat/confirm] " + safeScrapeError(error));
     return NextResponse.json({error:"Unable to confirm. Check recent scrape jobs before retrying."},{status:503});
   }
 }
