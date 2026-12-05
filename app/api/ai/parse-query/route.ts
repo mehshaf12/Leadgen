@@ -28,7 +28,7 @@ const GEMINI_TIMEOUT_MS = 12_000;
 /** Matches the scrape route's schema, which allows at most 120 characters. */
 const MAX_FIELD_LENGTH = 120;
 /** At most this many AI searches per minute for one account. */
-const AI_CALLS_PER_MINUTE = 10;
+const AI_CALLS_PER_MINUTE = 30;
 
 const SYSTEM_PROMPT = `You extract a business search intent from a short user query.
 
@@ -202,8 +202,8 @@ export async function POST(request: NextRequest) {
 
     // Only real, valid, quota-eligible Gemini calls consume shared AI budgets.
     await enforceSecurityRateLimit("gemini-parse", organizationId, AI_CALLS_PER_MINUTE, 60_000);
-    await enforceSecurityRateLimit("gemini-user-day", userId, 60, 86_400_000);
-    await enforceSecurityRateLimit("gemini-global-day", "global", 200, 86_400_000);
+    await enforceSecurityRateLimit("gemini-user-day", userId, 300, 86_400_000);
+    await enforceSecurityRateLimit("gemini-global-day", "global", 2000, 86_400_000);
 
 
     trace.mark("rate_limits");

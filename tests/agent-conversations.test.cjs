@@ -110,8 +110,8 @@ test("ask only for missing facts; read interruption and invalid count preserve d
   const h=harness();
   await h.turn("find dentists in lhr");await h.turn("yes");await h.turn("show my favorites");
   assert.match(await h.turn("0"),/How many dentists in Lahore/);
-  await h.turn("12");assert.equal(h.proposals.size,0);
-  assert.match(await h.turn("10"),/up to 7 dentists in Lahore/);
+  await h.turn("21");assert.equal(h.proposals.size,0);
+  assert.match(await h.turn("20"),/up to 7 dentists in Lahore/);
 });
 test("compound saved lookup and discovery uses the first tool's context",async()=>{
   const h=harness();const reply=await h.turn("find computer shops in isb and then prepare new scrape");

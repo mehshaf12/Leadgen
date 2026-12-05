@@ -47,9 +47,9 @@ test('Password signup is validated, origin guarded, hashed and not implicitly ve
 });
 test('Scrape count and organization limits remain server enforced',()=>{
   const s=source('lib/scrape/start-scrape.ts');
-  assert.match(s,/requestedCount\s*>\s*10/);
+  assert.match(s,/requestedCount\s*>\s*20/);
   assert.match(s,/org\.leadLimit\s*-\s*org\.leadsGenerated/);
-  assert.match(s,/Math\.min\(10, remaining\)/);
+  assert.match(s,/Math\.min\(20, remaining\)/);
   assert.match(s,/remaining\s*<\s*count/);
   assert.match(s,/enforceSecurityRateLimitInTx\(tx, "scrape-org"/);
 });
@@ -100,12 +100,12 @@ test('manual scrape with five remaining slots requests five',async()=>{
   const mock=fakeScrape(5); await mock.run(undefined);
   assert.equal(mock.created[0].requestedCount,5);assert.equal(mock.workerCalls.length,1);
 });
-test('manual scrape never requests more than ten',async()=>{
-  const mock=fakeScrape(50); await mock.run(undefined);assert.equal(mock.created[0].requestedCount,10);
+test('manual scrape never requests more than twenty',async()=>{
+  const mock=fakeScrape(50); await mock.run(undefined);assert.equal(mock.created[0].requestedCount,20);
 });
 test('invalid or unaffordable explicit count never starts a worker',async()=>{
   const mock=fakeScrape(5);
-  await assert.rejects(mock.run(11),e=>e.status===400);
+  await assert.rejects(mock.run(21),e=>e.status===400);
   await assert.rejects(mock.run(6),e=>e.status===403);
   assert.equal(mock.created.length,0);assert.equal(mock.workerCalls.length,0);
 });

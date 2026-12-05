@@ -30,7 +30,7 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   try {
     const { userId, organizationId } = await chatAccess(true);
-    await enforceSecurityRateLimit("favorite-toggle", userId, 40, 60_000);
+    await enforceSecurityRateLimit("favorite-toggle", userId, 120, 60_000);
     const parsed = toggleSchema.safeParse(await readLimitedJson(request, 2048));
     if (!parsed.success) return NextResponse.json({ error: "Invalid business ID" }, { status: 400 });
     const { businessId } = parsed.data;

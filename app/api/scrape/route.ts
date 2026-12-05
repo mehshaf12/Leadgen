@@ -7,8 +7,8 @@ import { startScrape, ScrapeStartError } from "@/lib/scrape/start-scrape";
 const schema = z.object({
   location: z.string().trim().min(1).max(120),
   keyword: z.string().trim().min(1).max(120),
-  // If omitted, the server safely chooses up to 10 available lead slots.
-  count: z.number().int().min(1).max(10).optional(),
+  // If omitted, the server safely chooses up to 20 available lead slots.
+  count: z.number().int().min(1).max(20).optional(),
 });
 export const maxDuration = 300;
 export async function POST(req: NextRequest) {

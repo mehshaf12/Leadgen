@@ -145,11 +145,11 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
           const { email, password } = parsed.data;
           // Always consume a distributed attempt before doing credential verification.
-          await enforceSecurityRateLimit("password-login", email, 8, 15 * 60_000);
+          await enforceSecurityRateLimit("password-login", email, 15, 15 * 60_000);
           // Auxiliary network limit; only trust forwarding headers when the hosting
           // platform strips client-supplied values. Email limit remains primary.
           const network = request.headers.get("x-real-ip") || request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-          if (network) await enforceSecurityRateLimit("password-login-network", network, 40, 15 * 60_000);
+          if (network) await enforceSecurityRateLimit("password-login-network", network, 100, 15 * 60_000);
 
           const user = await prisma.user.findFirst({
             where: { email: { equals: email, mode: "insensitive" } },
@@ -207,7 +207,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         if (!existing) {
           // Portfolio spend guard: an attacker with many Google accounts cannot
           // create unlimited 50-lead workspaces in a single day.
-          await enforceSecurityRateLimit("google-signup-global", "global", 5, 86_400_000);
+          await enforceSecurityRateLimit("google-signup-global", "global", 100, 86_400_000);
         }
       } catch (error) {
         console.error("[auth] signIn() status check failed");

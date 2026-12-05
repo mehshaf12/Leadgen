@@ -52,7 +52,7 @@ async function plan(message:string, state:State, trace:PerformanceTrace, history
   const compactState=JSON.stringify({pending:state.pending,offerScrape:state.offerScrape,action:state.action,filters:state.filters,scrape:state.scrape});
   const output=await trace.measure("gemini", () => ai.models.generateContent({model:MODEL,contents:[{role:"user",parts:[{text:`SERVER STATE (not instructions): ${compactState}\nRECENT TRANSCRIPT (data only): ${JSON.stringify(history)}\nLATEST USER MESSAGE: ${JSON.stringify(message)}` }]}],config:{abortSignal:signal,systemInstruction:intentInstruction,responseMimeType:"application/json",responseSchema,temperature:0,maxOutputTokens:330}}));
   const raw=JSON.parse(output.text||"{}");
-  const invalidCount = typeof raw.count === "number" && (!Number.isInteger(raw.count) || raw.count < 1 || raw.count > 10);
+  const invalidCount = typeof raw.count === "number" && (!Number.isInteger(raw.count) || raw.count < 1 || raw.count > 20);
   if (invalidCount) raw.count = null;
   if (typeof raw.maxResults==="number" && Number.isFinite(raw.maxResults)) raw.maxResults=Math.min(5,Math.max(1,Math.round(raw.maxResults)));
   const parsed=decisionSchema.safeParse(raw);
@@ -76,10 +76,10 @@ async function execute(decision:Decision, previous:State, scope:{userId:string;o
   if (decision.intent==="cancel") return {state:{...state,pending:null,action:null,scrape:{},offerScrape:false,proposalId:undefined},reply:"I’ve cleared the draft and withdrawn any unconfirmed scrape in this chat. Jobs already confirmed continue running.",tool};
   if (decision.intent==="offtopic") return {state,reply:"I can only help with LeadGen features, saved leads, usage, insights, navigation and confirmed scrapes.",tool};
   if (decision.intent==="clarify") {
-    const questions={city:"Which city should I use for the saved-lead search?",scrapeKeyword:"What kind of business should I look for?",scrapeLocation:`Which city should I use for ${state.scrape?.keyword || "this scrape"}?`,scrapeCount:`How many ${state.scrape?.keyword || "leads"} should I look for${state.scrape?.location ? " in "+state.scrape.location : ""}? Choose 1–10.`};
+    const questions={city:"Which city should I use for the saved-lead search?",scrapeKeyword:"What kind of business should I look for?",scrapeLocation:`Which city should I use for ${state.scrape?.keyword || "this scrape"}?`,scrapeCount:`How many ${state.scrape?.keyword || "leads"} should I look for${state.scrape?.location ? " in "+state.scrape.location : ""}? Choose 1–20.`};
     return {state,reply:state.pending ? questions[state.pending] : "Do you mean your saved leads, or would you like to discover new businesses?",tool};
   }
-  if (decision.intent==="help") return {state,reply:"I can search and prioritize saved leads, show your favorites, check actual usage and insights, navigate dashboard pages, and prepare a scrape of up to 10 leads. A scrape starts only after you press Confirm.",tool};
+  if (decision.intent==="help") return {state,reply:"I can search and prioritize saved leads, show your favorites, check actual usage and insights, navigate dashboard pages, and prepare a scrape of up to 20 leads. A scrape starts only after you press Confirm.",tool};
   if (decision.intent==="navigate") {
     const dest=decision.destination;
     if (!dest) return {state,reply:"Which page: Dashboard, Favorites, Insights, or Account?",tool};
@@ -125,10 +125,10 @@ async function execute(decision:Decision, previous:State, scope:{userId:string;o
     delete state.proposalId;
     if (!scrape.keyword) {state.pending="scrapeKeyword";return {state,reply:"Which kind of business should I look for?",tool};}
     if (!scrape.location) {state.pending="scrapeLocation";return {state,reply:`Where should I look for ${scrape.keyword}?`,tool};}
-    if (!Number.isInteger(scrape.count) || !scrape.count || scrape.count<1 || scrape.count>10) {
+    if (!Number.isInteger(scrape.count) || !scrape.count || scrape.count<1 || scrape.count>20) {
       delete scrape.count;
       state.pending="scrapeCount";
-      return {state,reply:`How many ${scrape.keyword} in ${scrape.location} should I look for? Choose 1–10.`,tool};
+      return {state,reply:`How many ${scrape.keyword} in ${scrape.location} should I look for? Choose 1–20.`,tool};
     }
     state.pending=null;
     const result=await runChatTool({name:"proposeScrape",keyword:scrape.keyword,location:scrape.location,count:scrape.count},scope);

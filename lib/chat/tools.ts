@@ -21,7 +21,7 @@ export const toolSchema = z.object({
   destination: z.enum(["dashboard", "favorites", "insights", "account"]).optional(),
   keyword: z.string().trim().min(1).max(120).optional(),
   location: z.string().trim().min(1).max(120).optional(),
-  count: z.number().int().min(1).max(10).optional(),
+  count: z.number().int().min(1).max(20).optional(),
 });
 export type ChatTool = z.infer<typeof toolSchema>;
 
@@ -36,7 +36,7 @@ export async function runChatTool(tool: ChatTool, scope: { userId: string; organ
   }
   if (tool.name === "proposeScrape") {
     if (!tool.keyword || !tool.location || !entity(tool.keyword, "niche") || !entity(tool.location, "city") || !tool.count) return { name: tool.name, error: "Both business keyword and location required. Ask one short question." };
-    return { name: tool.name, ...await createProposal(scope.userId, org, tool.keyword, tool.location, tool.count ?? 10) };
+    return { name: tool.name, ...await createProposal(scope.userId, org, tool.keyword, tool.location, tool.count ?? 20) };
   }
   if (tool.name === "getLeadStats") {
     const where = { organizationId: org };
