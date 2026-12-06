@@ -59,7 +59,7 @@ function DetailRow({
         <Icon className="size-4 text-white/70" />
       </div>
       <div className="flex-1">
-        <p className="text-[10px] font-bold uppercase tracking-widest text-[#C7CDD3]/50 mb-0.5">{label}</p>
+        <p className="text-xs font-medium text-[#C7CDD3]/75 mb-0.5">{label}</p>
         <div className="text-sm font-medium text-white">{children}</div>
       </div>
     </div>
@@ -178,9 +178,8 @@ export function BusinessDrawer({
               <div className="flex flex-col gap-8">
                 {/* Business Details Module */}
                 <motion.section variants={popItem} className="flex flex-col rounded-2xl border border-white/10 bg-white/[0.02] p-5 shadow-inner">
-                  <h3 className="mb-4 text-[10px] font-bold uppercase tracking-[0.2em] text-[#C7CDD3]/60 flex items-center gap-2">
-                    <div className="h-px w-4 bg-white/20" />
-                    Operational Data
+                  <h3 className="mb-4 text-sm font-semibold text-[#C7CDD3]/90 flex items-center gap-2">
+                    Business details
                   </h3>
 
                   <DetailRow icon={MapPin} label="Address">
@@ -227,15 +226,14 @@ export function BusinessDrawer({
                 {/* Enriched Contacts Module */}
                 <motion.section variants={popItem} className="flex flex-col gap-4">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#C7CDD3]/60 flex items-center gap-2">
-                      <div className="h-px w-4 bg-white/20" />
-                      Key Personnel ({business.enrichedContacts.length})
+                    <h3 className="text-sm font-semibold text-[#C7CDD3]/90 flex items-center gap-2">
+                      Contacts ({business.enrichedContacts.length})
                     </h3>
                   </div>
                   
                   {business.enrichedContacts.length === 0 && (
                     <div className="rounded-xl border border-dashed border-white/10 p-6 text-center text-[#C7CDD3]/50">
-                      <p className="text-sm font-medium">No personnel isolated.</p>
+                      <p className="text-sm font-medium">No contacts available.</p>
                     </div>
                   )}
                   
@@ -314,9 +312,8 @@ export function BusinessDrawer({
 
                 {business.notes && (
                   <motion.section variants={popItem} className="rounded-xl border border-white/10 bg-white/[0.02] p-5">
-                    <h3 className="mb-2 text-[10px] font-bold uppercase tracking-[0.2em] text-[#C7CDD3]/60 flex items-center gap-2">
-                      <div className="h-px w-4 bg-white/20" />
-                      Intelligence Notes
+                    <h3 className="mb-2 text-sm font-semibold text-[#C7CDD3]/90 flex items-center gap-2">
+                      Notes
                     </h3>
                     <p className="text-sm font-light leading-relaxed text-[#C7CDD3]/90 italic border-l-2 border-white/20 pl-3">
                       "{business.notes}"

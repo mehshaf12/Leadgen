@@ -13,7 +13,6 @@ import {
   BriefcaseBusiness,
   ChevronDown,
   Command,
-  Download,
   House,
   LayoutDashboard,
   Loader2,
@@ -33,6 +32,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { UsageBar, UsageBarSkeleton } from "@/components/ui/usage-bar";
 import { usePwaInstall } from "@/components/pwa/pwa-runtime";
+import { InstallAppButton } from "@/components/pwa/install-button";
 
 const USE_CASES = [
   {
@@ -296,22 +296,6 @@ function GitHubStarButton({
   );
 }
 
-/** The same install entry point on desktop and mobile. No automatic prompts. */
-function InstallAppLink({ onClick }: { onClick: () => void }) {
-  return (
-    <Link
-      href="/install"
-      prefetch={false}
-      onClick={onClick}
-      aria-label="Install LeadGen app"
-      className="group/install inline-flex h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-accent-cyan/30 bg-accent-cyan/[0.08] px-2.5 text-[12px] font-semibold text-accent-cyan transition-colors hover:border-accent-cyan/60 hover:bg-accent-cyan/[0.15] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/70 lg:h-9 lg:px-3"
-    >
-      <Download aria-hidden="true" className="size-4 shrink-0 motion-safe:transition-transform motion-safe:group-hover/install:translate-y-0.5" />
-      <span>Install<span className="hidden min-[390px]:inline"> app</span></span>
-    </Link>
-  );
-}
-
 export function NavBar({
   isAuthenticated = false,
   user: userProp = null,
@@ -528,15 +512,10 @@ export function NavBar({
               : "color-mix(in oklch, var(--accent-violet) 22%, var(--border))",
           }}
         >
-          <motion.span
+          <span
             aria-hidden
-            className="pointer-events-none absolute inset-x-5 top-0 h-px origin-left"
-            style={{ background: "var(--gradient-signature)" }}
-            animate={{
-              scaleX: scrolled ? 0.65 : 1,
-              opacity: scrolled ? 0.45 : 0.85,
-            }}
-            transition={transition}
+            className="pointer-events-none absolute inset-x-5 top-0 h-px"
+            style={{ background: "var(--gradient-signature)", opacity: 0.85 }}
           />
 
           {/* Brand */}
@@ -716,7 +695,7 @@ export function NavBar({
           <div className="hidden items-center gap-1.5 lg:flex">
             {/* NEW: Animated GitHub star button */}
             <GitHubStarButton reduceMotion={Boolean(reduceMotion)} />
-            {!pwaInstalled && <InstallAppLink onClick={closeMenus} />}
+            {!pwaInstalled && <InstallAppButton onClick={closeMenus} />}
 
             {isAuthenticated ? (
               <>
@@ -775,7 +754,7 @@ export function NavBar({
 
           {/* Mobile actions: install remains visible without opening the menu. */}
           <div className="relative z-10 ml-2 flex shrink-0 items-center gap-1.5 lg:hidden">
-            {!pwaInstalled && <InstallAppLink onClick={closeMenus} />}
+            {!pwaInstalled && <InstallAppButton onClick={closeMenus} />}
             <button
               type="button"
               onClick={() => {
@@ -858,21 +837,12 @@ export function NavBar({
                   />
 
                   <div className="relative">
-                    <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-accent-violet/25 bg-accent-violet/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.15em] text-accent-cyan">
-                      <Sparkles className="size-3" />
-                      Built for your workflow
-                    </div>
-
                     <h2 className="max-w-xs font-display text-xl leading-tight tracking-tight sm:text-2xl">
-                      One engine.{" "}
-                      <span className="text-gradient">
-                        More opportunities.
-                      </span>
+                      Find your next leads.
                     </h2>
 
                     <p className="mt-3 max-w-xs text-xs leading-5 text-muted-foreground sm:text-sm sm:leading-6">
-                      Find the right businesses, enrich the details, and turn
-                      research into a useful pipeline.
+                      Search businesses and export contact details.
                     </p>
                   </div>
 

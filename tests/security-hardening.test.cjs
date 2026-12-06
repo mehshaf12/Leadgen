@@ -37,11 +37,12 @@ test('Google account auto linking must remain disabled',()=>{
   assert.match(source('auth.ts'),/allowDangerousEmailAccountLinking:\s*false/);
   assert.doesNotMatch(source('auth.ts'),/allowDangerousEmailAccountLinking:\s*true/);
 });
-test('Password signup is validated, origin guarded, hashed and not implicitly verified',()=>{
+test('Password signup is validated, origin guarded, hashed and verified only after a code',()=>{
   assert.match(source('app/api/auth/register/route.ts'),/readLimitedJson\(request, 2048\)/);
   const s=source('lib/auth/password-signup.ts');
   assert.match(s,/bcrypt\.hash\(password, 12\)/);
-  assert.match(s,/emailVerified: null/);
+  assert.match(s,/emailVerified: new Date\(\)/);
+  assert.match(s,/consumed.count !== 1/);
   assert.match(s,/isAdminEmail\(email\)/);
   assert.match(s,/enforceSecurityRateLimitInTx/);
 });

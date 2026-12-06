@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type PointerEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
@@ -98,7 +98,50 @@ export default function AuthExperience({ mode }: { mode: "login" | "register" })
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const inFlight = useRef(false);
   const [accountCreated, setAccountCreated] = useState(false);
+  const [challenge, setChallenge] = useState("");
+  const [code, setCode] = useState("");
+  const [resendUntil, setResendUntil] = useState(0);
+  const [secondsLeft, setSecondsLeft] = useState(0);
+  const [notice, setNotice] = useState("");
+  const verifying = !isLogin && !!challenge && !accountCreated;
+
+  useEffect(() => {
+    if (!resendUntil) return;
+    const timer = window.setInterval(() => {
+      const remaining = Math.max(0, Math.ceil((resendUntil - Date.now()) / 1000));
+      setSecondsLeft(remaining);
+      if (remaining === 0) window.clearInterval(timer);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [resendUntil]);
+
+  async function sendCode() {
+    const response = await fetch("/api/auth/register/code", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || typeof data.challenge !== "string") {
+      setError(typeof data.error === "string" ? data.error : "Could not send your verification code. Try again.");
+      return;
+    }
+    setChallenge(data.challenge);
+    setCode("");
+    setSecondsLeft(60);
+    setResendUntil(Date.now() + 60_000);
+    setNotice("Code sent. Check your inbox or spam folder.");
+  }
+
+  async function resendCode() {
+    if (inFlight.current || secondsLeft > 0 || !verifying) return;
+    inFlight.current = true;
+    setIsSubmitting(true); setError(null); setNotice("");
+    try { await sendCode(); }
+    catch { setError("Could not send your verification code. Try again."); }
+    finally { inFlight.current = false; setIsSubmitting(false); }
+  }
 
   useEffect(() => {
     const code = new URLSearchParams(window.location.search).get("error");
@@ -107,34 +150,74 @@ export default function AuthExperience({ mode }: { mode: "login" | "register" })
     }
   }, [isLogin]);
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (isSubmitting) return;
+  async function submit(enteredCode = code) {
+    if (inFlight.current || (verifying && !/^\d{6}$/.test(enteredCode))) return;
+    inFlight.current = true;
     setError(null);
     setIsSubmitting(true);
+    let created = accountCreated;
+    let justCreated = false;
     try {
       if (!isLogin && !accountCreated) {
+        if (!challenge) { await sendCode(); return; }
+        setNotice("Verifying your email…");
         const response = await fetch("/api/auth/register", {
           method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email, password }),
+          body: JSON.stringify({ email, password, challenge, code: enteredCode }),
         });
         const data = await response.json().catch(() => ({}));
-        if (!response.ok) { setError(data.error || "Registration failed. Try again."); return; }
+        if (!response.ok) {
+          setError(typeof data.error === "string" ? data.error : "Registration failed. Try again.");
+          setNotice("");
+          // Clear an incorrect code so the next six digits can trigger verification.
+          // Keep a valid code available for manual retry after transient failures.
+          if (response.status === 400) setCode("");
+          return;
+        }
+        created = true;
+        justCreated = true;
         setAccountCreated(true);
+        setChallenge(""); setCode(""); setNotice("Email verified. Signing you in…"); setResendUntil(0); setSecondsLeft(0);
       }
-      const result = await signIn("credentials", { email, password, redirect: false });
+      // Reuse the existing credentials provider. A freshly created account can
+      // retry sign-in once; ordinary login attempts are not retried.
+      const trySignIn = () => signIn("credentials", { email, password, redirect: false });
+      let result;
+      try { result = await trySignIn(); }
+      catch (error) { if (!justCreated) throw error; }
+      if (justCreated && (!result || result.error || !result.ok)) {
+        await new Promise(resolve => setTimeout(resolve, 400));
+        result = await trySignIn();
+      }
       if (!result || result.error || !result.ok) {
-        if (!isLogin) { setError("Your account was created. Please sign in using your email and password."); return; }
-        setError("Invalid email or password, or too many attempts. Try again later.");
+        setError(created ? "Email verified and account created. Automatic sign-in failed. Please sign in below." : "Invalid email or password, or too many attempts. Try again later.");
+        setNotice("");
         return;
       }
+      if (justCreated) { window.location.assign("/dashboard"); return; }
       router.push("/dashboard");
       router.refresh();
     } catch {
-      setError("Something went wrong. Please try again.");
+      setNotice("");
+      setError(created ? "Your account was created. Please sign in below." : "Something went wrong. Please try again.");
     } finally {
+      inFlight.current = false;
       setIsSubmitting(false);
     }
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void submit();
+  }
+
+  function handleCodeChange(value: string) {
+    if (inFlight.current) return;
+    const next = value.replace(/[^0-9]/g, "").slice(0, 6);
+    setCode(next);
+    setError(null);
+    // Use the new input value directly, not the previous React state.
+    if (next.length === 6) void submit(next);
   }
 
   return (
@@ -150,15 +233,27 @@ export default function AuthExperience({ mode }: { mode: "login" | "register" })
         <OrbitalArtwork />
         <section className={styles.formSide} aria-labelledby="auth-title">
           <div className={styles.formContent}>
-            <span className={styles.eyebrow}><span /> {isLogin ? "SIGN IN" : "GET STARTED"}</span>
-            <h1 id="auth-title" className={styles.title}>{isLogin ? "Welcome back." : "Create your account."}</h1>
-            <p className={styles.subtitle}>{isLogin ? "Continue to your workspace." : "Start finding your next customers."}</p>
+            <h1 id="auth-title" className={styles.title}>{isLogin ? "Welcome back." : verifying ? "Verify your email." : "Create your account."}</h1>
+            <p className={styles.subtitle}>{isLogin ? "Continue to your workspace." : verifying ? `Enter the six-digit code sent to ${email.trim()}.` : "Verify your email to create a workspace."}</p>
             {error && <p className={styles.error} role="alert">{error}</p>}
-            <div className={styles.googleWrap}>
+            {accountCreated && notice && <p role="status" className={styles.otpNotice}>{notice}</p>}
+            {!verifying && <><div className={styles.googleWrap}>
               <GoogleButton label={isLogin ? "Sign in with Google" : "Sign up with Google"} />
             </div>
-            <div className={styles.credentialDivider}><span /> or use email <span /></div>
+            <div className={styles.credentialDivider}><span /> or use email <span /></div></>}
             <form onSubmit={handleSubmit} className={styles.legacyForm}>
+              {verifying ? <>
+                <div className={styles.otpPanel}>
+                  <label htmlFor="verification-code">Verification code</label>
+                  <input id="verification-code" className={styles.otpInput} type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required autoFocus readOnly={isSubmitting} value={code} onChange={e => handleCodeChange(e.target.value)} placeholder="000000" />
+                  <p className={styles.otpHint}>Your code expires after 10 minutes. Only the latest code works.</p>
+                  {notice && <p role="status" className={styles.otpNotice}>{notice}</p>}
+                </div>
+                <div className={styles.otpActions}>
+                  <button type="button" disabled={isSubmitting} onClick={() => { setChallenge(""); setCode(""); setError(null); setNotice(""); }}>Change email / password</button>
+                  <button type="button" disabled={isSubmitting || secondsLeft > 0} onClick={resendCode}>{secondsLeft > 0 ? `Resend in ${secondsLeft}s` : "Resend code"}</button>
+                </div>
+              </> : <>
               <label htmlFor="email">Email address</label>
               <input id="email" type="email" autoComplete="email" maxLength={254} required readOnly={isSubmitting || accountCreated} value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" />
               <label htmlFor="password">Password</label>
@@ -166,7 +261,8 @@ export default function AuthExperience({ mode }: { mode: "login" | "register" })
                 <input id="password" type={showPassword ? "text" : "password"} autoComplete={isLogin ? "current-password" : "new-password"} minLength={isLogin ? undefined : 8} maxLength={isLogin ? 128 : 72} readOnly={isSubmitting} required value={password} onChange={e => setPassword(e.target.value)} placeholder={isLogin ? "Your password" : "At least 8 characters"} />
                 <button type="button" className={styles.eye} aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword(v => !v)}>{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button>
               </div>
-              <button type="submit" disabled={isSubmitting} className={styles.submit}>{isSubmitting ? <><Loader2 size={17} className={styles.spinner} /> Please wait…</> : <>{isLogin || accountCreated ? "Sign in" : "Create account"} <ArrowRight size={17} /></>}</button>
+              </>}
+              <button type="submit" disabled={isSubmitting || (verifying && code.length !== 6)} className={styles.submit}>{isSubmitting ? <><Loader2 size={17} className={styles.spinner} /> Please wait…</> : <>{isLogin || accountCreated ? "Sign in" : verifying ? "Verify code" : "Send verification code"} <ArrowRight size={17} /></>}</button>
             </form>
             <p className={styles.switchMode}>{isLogin ? "New to LeadGen?" : "Already have an account?"} <Link href={isLogin ? "/register" : "/login"}>{isLogin ? "Create an account" : "Sign in"} <ArrowRight size={14} aria-hidden="true" /></Link></p>
           </div>

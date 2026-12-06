@@ -72,7 +72,7 @@ export function StatsOverview({ stats, isLoading, filteredBusinesses, isFiltered
     <div className="space-y-2">
       {isFiltered && (
         <p className="px-0.5 text-[10px] text-muted-foreground">
-          Summary reflects matching leads currently loaded in the list.
+          Summary of matching loaded leads.
         </p>
       )}
       <motion.div
@@ -112,7 +112,7 @@ export function StatsOverview({ stats, isLoading, filteredBusinesses, isFiltered
                 ) : (
                   <div className="font-display text-lg font-semibold leading-tight tabular-nums sm:text-xl">
                     <AnimatedNumber value={value} />
-                    <span className="text-gradient">{card.suffix}</span>
+                    <span className="text-muted-foreground">{card.suffix}</span>
                   </div>
                 )}
               </div>

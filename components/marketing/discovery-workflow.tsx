@@ -130,8 +130,6 @@ function OrbitalIllustration({ active }: { active: boolean }) {
         </g>
         <motion.path d="M12 115 H55 L89 149 H110 M328 295 H351 L385 327 H428" stroke="#C7F7FF" strokeWidth="2" strokeDasharray="12 180" initial={false} animate={reduced ? undefined : { strokeDashoffset: [0, -192] }} transition={{ duration: 2.8, repeat: Infinity, ease: "linear" }} />
         <circle cx="110" cy="149" r="3" fill="#B5F3FF" /><circle cx="328" cy="295" r="3" fill="#B5F3FF" />
-        <text x="20" y="105" fill="#9AC8DD" fontSize="8" letterSpacing="2">01 / SCAN</text>
-        <text x="421" y="342" textAnchor="end" fill="#9AC8DD" fontSize="8" letterSpacing="2">02 / MATCH</text>
       </svg>
       <span aria-hidden className="midnight-corner midnight-corner-tl" />
       <span aria-hidden className="midnight-corner midnight-corner-tr" />
@@ -143,9 +141,6 @@ function OrbitalIllustration({ active }: { active: boolean }) {
         transition={{ duration: 3.4, repeat: Infinity }}
         className="pointer-events-none absolute left-[13%] top-[40%] size-1.5 rounded-full bg-[#B6E6FF] shadow-[0_0_16px_#78CCFF]"
       />
-      <span className="midnight-orb-caption pointer-events-none absolute bottom-[2%] left-1/2 -translate-x-1/2 whitespace-nowrap px-3 py-1 font-mono text-[9px] tracking-[0.22em] text-[#A4C6DA]">
-        MARKET VISUAL · DEMO DATA
-      </span>
     </div>
   );
 }
@@ -226,28 +221,22 @@ export function DiscoveryWorkflow() {
       <div aria-hidden="true" className="midnight-discovery-backdrop pointer-events-none absolute inset-0 -z-10" />
       <div id="discovery" className="pointer-events-none absolute -top-20" />
       <div className="relative mx-auto w-full max-w-[1380px] border-t border-[#6F8A9B]/25 pt-5">
-        <div className="mb-6 flex items-center justify-between gap-3 font-mono text-[10px] uppercase tracking-[0.2em] text-[#A5B2BA] sm:text-xs">
-          <span className="inline-flex items-center gap-3"><span className="h-[3px] w-8 bg-[#91E9FF]" /> Business discovery</span>
-          <span className="hidden sm:block">Interactive sample / 001</span>
-          <span className="sm:hidden">Sample / 001</span>
-        </div>
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_290px] lg:items-end">
           <motion.h2 id="midnight-discovery-title" initial={reduceMotion ? false : { opacity: 0, y: 58, filter: "blur(12px)", clipPath: "inset(0 0 100% 0)" }} whileInView={{ opacity: 1, y: 0, filter: "blur(0px)", clipPath: "inset(0 0 0% 0)" }} viewport={{ once: false, amount: 0.2 }} transition={{ duration: 0.8, ease: [0.18, 1, 0.27, 1] }} className="font-display text-[clamp(2.1rem,5.2vw,5.6rem)] leading-[1.04] text-[#E9EFF2]">
             From a market to <span className="midnight-spectrum-ink">a shortlist.</span>
           </motion.h2>
-          <p className="max-w-[290px] text-sm leading-6 text-[#9FABB4] sm:text-base">Follow one search from a city and category to the businesses worth a call.</p>
+          <p className="max-w-[290px] text-sm leading-6 text-[#9FABB4] sm:text-base">Try a sample search, filter the results and export a shortlist.</p>
         </div>
 
         <div className="mt-5 grid items-center gap-3 lg:mt-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.13fr)_minmax(0,1fr)] lg:gap-8">
           <div className="relative z-10 flex flex-col justify-center gap-3 lg:gap-5 lg:min-h-[340px]">
             <div>
-              <p className="mb-3 font-mono text-[10px] uppercase tracking-[0.2em] text-[#9CACB6]">Search territory</p>
               <AnimatePresence mode="wait" initial={false}>
                 <motion.p key={sample.territory} initial={{ opacity: 0, y: 15, filter: reduceMotion ? undefined : "blur(5px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} exit={{ opacity: 0, y: -10 }} className="font-display text-[clamp(2.9rem,5.2vw,5rem)] leading-none text-[#F1F5F7]">{sample.territory}<span className="text-[#91E9FF]">.</span></motion.p>
               </AnimatePresence>
             </div>
             <div className="w-full max-w-[420px]">
-              <label htmlFor="midnight-sample-query" className="mb-3 block font-mono text-[10px] uppercase tracking-[0.2em] text-[#9CACB6]">Sample query</label>
+              <label htmlFor="midnight-sample-query" className="mb-2 block text-xs font-medium text-[#B4C2CB]">Sample search</label>
               <div className="relative">
                 <select id="midnight-sample-query" value={sampleIndex} onChange={(event) => chooseSample(Number(event.target.value))} className="w-full appearance-none rounded-none border border-[#617785]/60 bg-[#112227] px-4 py-3.5 pr-10 text-sm font-medium text-[#EDF2F5] outline-none transition-[border-color,box-shadow] duration-300 focus-visible:border-[#91E9FF] focus-visible:shadow-[0_0_0_3px_#91E9FF33] sm:text-base">
                   {SAMPLES.map((item, i) => <option key={item.label} value={i}>{item.label}</option>)}
@@ -257,13 +246,12 @@ export function DiscoveryWorkflow() {
               <motion.button type="button" whileHover={reduceMotion ? undefined : { x: 5 }} whileTap={{ scale: 0.98 }} onClick={runSearch} disabled={searching} className="mt-4 inline-flex items-center gap-3 text-sm font-semibold text-[#91E9FF] outline-none transition-colors hover:text-[#DDEFF8] focus-visible:underline disabled:opacity-70 sm:text-base">
                 {searching ? "Scanning sample market" : "Run sample search"} <ArrowRight className="size-4" />
               </motion.button>
-              <p className="mt-3 text-[11px] leading-5 text-[#85949E]">Interactive illustration · No live scrape or API charges</p>
+              <p className="mt-2 text-xs leading-5 text-[#A9B8C2]">Example data only. No live search.</p>
               <Link href={realSearchHref} onClick={() => {
                 try { sessionStorage.setItem("leadgen:search-draft", JSON.stringify(realDraft)); } catch { /* URL still carries the draft. */ }
               }} className="midnight-primary-button mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 px-4 text-sm font-semibold sm:w-auto">
                 <Radar className="size-4" /> Find real businesses <ArrowRight className="size-4" />
               </Link>
-              <p className="mt-2 text-[11px] leading-5 text-[#9FB3BE]">Open the live workspace. Review and run the search there.</p>
             </div>
           </div>
 
@@ -271,15 +259,11 @@ export function DiscoveryWorkflow() {
             <OrbitalIllustration active={searching} />
           </div>
 
-          <motion.div initial={reduceMotion ? false : { opacity: 0, x: 35, scale: .96 }} whileInView={{ opacity: 1, x: 0, scale: 1 }} viewport={{ once: lite, amount: .18 }} transition={{ type: "spring", stiffness: 170, damping: 24 }} className="cyan-reveal-panel midnight-manifest relative z-10 flex min-h-[270px] flex-col border border-[#677F8D]/45 bg-[#09161F]/90 p-4 shadow-[0_18px_70px_#020B1055] sm:p-5 lg:min-h-[330px]">
-            <div className="mb-3 flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-[0.15em] text-[#AFC2CC]">
-              <span>{stage === 0 ? "Discovery manifest" : stage === 1 ? "Contact qualification" : "Export manifest"}</span>
-              <span>CSV / DEMO</span>
-            </div>
+          <motion.div initial={reduceMotion ? false : { opacity: 0, x: 35, scale: .96 }} whileInView={{ opacity: 1, x: 0, scale: 1 }} viewport={{ once: lite, amount: .18 }} transition={{ type: "spring", stiffness: 170, damping: 24 }} className="cyan-reveal-panel midnight-manifest relative z-10 flex min-h-[250px] flex-col border border-[#677F8D]/45 bg-[#09161F]/90 p-4 shadow-[0_18px_70px_#020B1055] sm:p-5 lg:min-h-[280px]">
             <div className="flex items-center justify-between gap-3 border-b border-[#89A6B5]/25 pb-4">
               <div className="flex items-center gap-4">
                 <AnimatePresence mode="wait">
-                  <motion.span key={`${stage}-${selectedRecords.length}`} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} className="font-display text-5xl leading-none text-[#91E9FF] sm:text-6xl">{String(selectedRecords.length).padStart(2,"0")}</motion.span>
+                  <motion.span key={`${stage}-${selectedRecords.length}`} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} className="font-display text-5xl leading-none text-[#B5E4F0] sm:text-6xl">{selectedRecords.length}</motion.span>
                 </AnimatePresence>
                 <p className="max-w-[110px] text-sm leading-[1.2] text-[#E8EDF0]">selected<br />businesses</p>
               </div>
@@ -298,7 +282,7 @@ export function DiscoveryWorkflow() {
                     {results.map((item) => (
                       <label key={item.id} className="group flex cursor-pointer items-center gap-3 py-2.5 text-[#E5ECF0] transition-colors hover:text-[#B8E1F7]">
                         <input type="checkbox" checked={selected.includes(item.id)} onChange={(event) => setSelected((current) => event.target.checked ? [...current, item.id] : current.filter((id) => id !== item.id))} className="size-4 shrink-0 accent-[#91E9FF]" />
-                        <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-medium">{item.name}</span><span className="mt-0.5 block text-[11px] text-[#9FB3BE]">{item.phone ?? "No listed number"}</span></span>
+                        <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{item.name}</span><span className="mt-0.5 block text-xs tabular-nums text-[#B0C0CA]">{item.phone ?? "No listed number"}</span></span>
                         {selected.includes(item.id) && <Check className="size-3.5 shrink-0 text-[#91E9FF]" />}
                       </label>
                     ))}
@@ -306,9 +290,6 @@ export function DiscoveryWorkflow() {
                   </motion.div>
                 )}
               </AnimatePresence>
-            </div>
-            <div className="flex items-center justify-between gap-3 border-t border-[#89A6B5]/20 pt-3 font-mono text-[10px] uppercase tracking-[0.12em] text-[#9CADB7]">
-              <span>Illustrative records</span><span>{sample.territory}</span>
             </div>
           </motion.div>
         </div>

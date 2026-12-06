@@ -1,13 +1,14 @@
-import { randomUUID } from "node:crypto";
+import { createHmac, randomInt, randomUUID } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { isAdminEmail } from "@/lib/admin-email";
-import { enforceSecurityRateLimit, enforceSecurityRateLimitInTx } from "@/lib/security/rate-limit";
+import { enforceSecurityRateLimitInTx, SecurityRateLimitError } from "@/lib/security/rate-limit";
 
-export class SignupError extends Error {
-  constructor(public status: number, message: string) { super(message); }
-}
+import { SignupError } from "./signup-error";
+import { sendVerificationEmail, verificationEmailConfig } from "./verification-email";
+export { SignupError } from "./signup-error";
+
 const UNAVAILABLE_EMAIL = "An account cannot be created with this email. If you already have an account, use your original sign-in method.";
 
 export function normalizeSignupEmail(value: unknown): string {
@@ -25,32 +26,168 @@ export function validateNewPassword(value: unknown): string {
   return value;
 }
 
-/** Password-only signup: no verification code or external email provider.
- * Email ownership is NOT verified. Existing users and OAuth accounts are never merged.
- */
-export async function completePasswordSignup(email: string, password: string, network: string): Promise<void> {
-  await enforceSecurityRateLimit("password-signup-network", network, 20, 60 * 60_000);
-  await enforceSecurityRateLimit("password-signup-email", email, 5, 60 * 60_000);
+// Use Auth.js's existing VerificationToken table with a private namespace.
+// No account, session or database schema changes are needed.
+const OTP_PREFIX = "leadgen:password-otp:";
+const OTP_TTL_MS = 10 * 60_000;
+const INVALID_CODE = "Incorrect or expired verification code. Request a new code if needed.";
+const txOptions = {
+  isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+  maxWait: 10_000,
+  timeout: 30_000,
+};
+
+function digest(value: string) {
+  const secret = process.env.AUTH_SECRET;
+  if (!secret) throw new SignupError(503, "Email verification is temporarily unavailable.");
+  return createHmac("sha256", secret).update(value).digest("hex");
+}
+function otpIdentifier(email: string) { return OTP_PREFIX + digest(`leadgen-otp-email:v1:${email}`); }
+function otpToken(identifier: string, challenge: string, code: string) {
+  return digest(`leadgen-otp-code:v1:${identifier}:${challenge}:${code}`);
+}
+function emailWhere(email: string) { return { email: { equals: email, mode: "insensitive" as const } }; }
+
+// Only retry transactions the database explicitly reports as rolled back.
+// Do not retry ambiguous commit failures or actual quota exhaustion.
+async function signupTransaction<T>(
+  operation: string,
+  work: (tx: Prisma.TransactionClient) => Promise<T>
+): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await prisma.$transaction(work, txOptions);
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === "P2028"
+      ) {
+        const detail = `${error.message} ${String(error.meta?.error ?? "")}`;
+
+        console.error(
+          "[auth/signup] transaction failed",
+          operation,
+          error.code,
+          /unable to start/i.test(detail)
+            ? "acquisition failure"
+            : /expir|timeout|timed out/i.test(detail)
+              ? "timeout-related"
+              : "other transaction failure"
+        );
+      }
+
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === "P2034"
+      ) {
+        if (attempt < 2) {
+          await new Promise(resolve =>
+            setTimeout(resolve, 80 * (attempt + 1))
+          );
+          continue;
+        }
+
+        console.error(
+          "[auth/signup] transaction contention",
+          operation,
+          "P2034"
+        );
+
+        throw new SignupError(
+          503,
+          "Verification is temporarily busy. Your code may still be valid; please retry."
+        );
+      }
+
+      throw error;
+    }
+  }
+}
+
+// Unlike the shared wrapper, this signup-only path distinguishes database
+// failures from real rate-limit exhaustion. No shared limits are changed.
+async function signupRate(tx: Prisma.TransactionClient, scope: string, principal: string, limit: number, windowMs: number) {
+  try { await enforceSecurityRateLimitInTx(tx, scope, principal, limit, windowMs); }
+  catch (error) {
+    if (error instanceof SecurityRateLimitError) {
+      console.warn("[auth/signup] rate limit reached", scope);
+      error.message = scope === "google-signup-global" ? "The daily registration limit has been reached. Please try again later." :
+        scope.startsWith("otp-verify") ? "Too many verification attempts. Please try again later." :
+        scope === "otp-send-cooldown" ? "Please wait before requesting another code." :
+        scope.startsWith("otp-send") ? "Too many code requests. Please try again later." :
+        "Too many registration attempts. Please try again later.";
+    }
+    throw error;
+  }
+}
+
+
+/** Issue a code, not an account. Existing accounts and the admin email cannot be registered. */
+export async function issuePasswordSignupCode(email: string, network: string): Promise<{ challenge: string; expiresIn: number; resendAfter: number }> {
+  verificationEmailConfig(); // Fail before consuming quota when the provider is not configured.
   if (isAdminEmail(email)) throw new SignupError(409, UNAVAILABLE_EMAIL);
-  const where = { email: { equals: email, mode: "insensitive" as const } };
-  const existing = await prisma.user.findFirst({ where, select: { id: true } });
-  if (existing) throw new SignupError(409, UNAVAILABLE_EMAIL);
+  const identifier = otpIdentifier(email);
+  const challenge = randomUUID();
+  const code = randomInt(0, 1_000_000).toString().padStart(6, "0");
+  const token = otpToken(identifier, challenge, code);
+  const now = new Date();
+  const expires = new Date(now.getTime() + OTP_TTL_MS);
+  await signupTransaction("issue-code", async tx => {
+    if (await tx.user.findFirst({ where: emailWhere(email), select: { id: true } })) throw new SignupError(409, UNAVAILABLE_EMAIL);
+    // These new counters limit sending only; existing login/scrape/signup quotas are unchanged.
+    await signupRate(tx, "otp-send-network", network, 20, 60 * 60_000);
+    await signupRate(tx, "otp-send-email", email, 5, 60 * 60_000);
+    await signupRate(tx, "otp-send-cooldown", email, 1, 60_000);
+    await signupRate(tx, "otp-send-global", "global", 90, 86_400_000);
+    await tx.verificationToken.deleteMany({ where: { OR: [
+      { identifier }, { identifier: { startsWith: OTP_PREFIX }, expires: { lte: now } },
+    ] } });
+    await tx.verificationToken.create({ data: { identifier, token, expires } });
+  });
+  try {
+    await sendVerificationEmail(email, code, challenge);
+  } catch (error) {
+    // Remove only this challenge, never a newer code or another Auth.js token.
+    await prisma.verificationToken.deleteMany({ where: { identifier, token } }).catch(() => {});
+    throw error;
+  }
+  return { challenge, expiresIn: 600, resendAfter: 60 };
+}
+
+/** Consume the OTP and create the verified user/workspace in one transaction. */
+export async function completePasswordSignup(email: string, password: string, network: string, challenge: unknown, code: unknown): Promise<void> {
+  if (typeof challenge !== "string" || !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(challenge) || typeof code !== "string" || !/^\d{6}$/.test(code)) {
+    throw new SignupError(400, "Enter the six-digit verification code sent to your email.");
+  }
+  if (isAdminEmail(email)) throw new SignupError(409, UNAVAILABLE_EMAIL);
+  // Consume attempts even when verification fails; resending cannot reset this counter.
+  await signupTransaction("verification-attempt", async tx => {
+    await signupRate(tx, "otp-verify-network", network, 40, 60 * 60_000);
+    await signupRate(tx, "otp-verify-email", email, 5, OTP_TTL_MS);
+  });
+  const identifier = otpIdentifier(email);
+  const token = otpToken(identifier, challenge, code);
+  const where = emailWhere(email);
+  if (await prisma.user.findFirst({ where, select: { id: true } })) throw new SignupError(409, UNAVAILABLE_EMAIL);
+  const found = await prisma.verificationToken.findUnique({ where: { token } });
+  if (!found || found.identifier !== identifier || found.expires.getTime() <= Date.now()) throw new SignupError(400, INVALID_CODE);
   const passwordHash = await bcrypt.hash(password, 12);
   const name = email.split("@")[0].slice(0, 60);
   const slug = `workspace-${randomUUID()}`;
   try {
-    await prisma.$transaction(async tx => {
-      // Recheck inside the transaction, and rely on the unique email constraint
-      // to prevent concurrent signup or Google OAuth from creating duplicate users.
+    await signupTransaction("create-account", async tx => {
       if (await tx.user.findFirst({ where, select: { id: true } })) throw new SignupError(409, UNAVAILABLE_EMAIL);
-      // Preserve the existing portfolio-wide 5 new accounts/day spend guard.
-      // Scope name is kept for compatibility with the existing Google signup counter.
-      await enforceSecurityRateLimitInTx(tx, "google-signup-global", "global", 100, 86_400_000);
+      const consumed = await tx.verificationToken.deleteMany({ where: { identifier, token, expires: { gt: new Date() } } });
+      if (consumed.count !== 1) throw new SignupError(400, INVALID_CODE);
+      // Preserve the existing shared daily account creation allowance.
+      await signupRate(tx, "password-signup-network", network, 20, 60 * 60_000);
+      await signupRate(tx, "password-signup-email", email, 5, 60 * 60_000);
+      await signupRate(tx, "google-signup-global", "global", 100, 86_400_000);
       await tx.user.create({ data: {
-        email, name, passwordHash, emailVerified: null, role: "OWNER",
+        email, name, passwordHash, emailVerified: new Date(), role: "OWNER",
         organization: { create: { name: `${name}'s organization`, slug } },
       } });
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") throw new SignupError(409, UNAVAILABLE_EMAIL);
     throw error;

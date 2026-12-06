@@ -323,10 +323,9 @@ export function ChatWidget() {
               </motion.div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                  <h2 className="truncate text-[15px] font-semibold tracking-[-.025em] text-white">LeadGen <span className="bg-gradient-to-r from-emerald-100 via-cyan-200 to-cyan-200 bg-clip-text text-transparent">AI</span></h2>
+                  <h2 className="truncate text-[15px] font-semibold tracking-[-.025em] text-white">LeadGen AI</h2>
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/15 bg-emerald-400/[.065] px-2 py-[3px] text-[10px] font-medium text-emerald-300"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,156,211,.7)]" /> Ready</span>
                 </div>
-                <p className="mt-0.5 text-[11px] text-slate-400">Your workspace intelligence</p>
               </div>
               <div className="flex items-center gap-0.5">
                 <button type="button" disabled={loading} onClick={()=>setHistoryOpen(v=>!v)} aria-label="Conversation history" title="Conversation history" className="rounded-xl p-2 text-slate-400 hover:text-white"><span className="text-[11px]">History</span></button>
@@ -343,8 +342,7 @@ export function ChatWidget() {
             <div className="relative z-10 min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-3 pb-3 pt-3 sm:space-y-5 sm:px-4 sm:pb-5 sm:pt-5 [scrollbar-color:rgba(86,160,205,.32)_transparent] [scrollbar-width:thin] sm:px-5" aria-live="polite" aria-relevant="additions text">
               {showSuggestions && (
                 <motion.div initial={reduceMotion ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .35 }} className="mb-6 space-y-3">
-                  <div className="inline-flex items-center gap-2 rounded-full border border-cyan-400/15 bg-cyan-400/[.07] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[.16em] text-cyan-200/90"><Sparkles size={11}/> Your AI workspace</div>
-                  <p className="text-[12px] leading-relaxed text-slate-400">Find opportunities in your saved leads, understand your data, and start controlled scrapes.</p>
+                  <p className="text-sm leading-relaxed text-slate-300">Search saved leads, review your data or prepare a new search.</p>
                   <div className="grid grid-cols-2 gap-2">
                     {[
                       { icon: Star, title: "Best opportunities", query: "Show my best saved leads to contact" },
@@ -423,7 +421,7 @@ export function ChatWidget() {
                       </div>
                       {QUICK_ACTION_GROUPS.map(group => (
                         <div key={group.label} className="mb-2 last:mb-0">
-                          <p className="px-2 pb-1.5 pt-2 text-[10px] font-semibold uppercase tracking-[0.13em] text-slate-400">{group.label}</p>
+                          <p className="px-2 pb-1.5 pt-2 text-xs font-medium text-slate-300">{group.label}</p>
                           <div className="grid grid-cols-2 gap-1.5">
                             {group.actions.map(action => (
                               <button

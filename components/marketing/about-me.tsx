@@ -353,9 +353,9 @@ function Reveal({
 
 function Eyebrow({ children, index }: { children: ReactNode; index?: string }) {
   return (
-    <div className="about-eyebrow mb-5 flex items-center gap-3 text-[11px] font-medium uppercase tracking-[0.22em] text-muted-foreground">
-      {index && <span className="font-mono text-accent-cyan">{index}</span>}
-      <span className="h-px w-7 bg-accent-cyan/70" />
+    <div className="about-eyebrow mb-3 flex items-center gap-3 text-xs font-medium tracking-normal text-muted-foreground">
+      {index && <span aria-hidden="true" className="hidden">{index}</span>}
+      <span aria-hidden="true" className="hidden" />
       <span>{children}</span>
     </div>
   );
@@ -1282,9 +1282,7 @@ function Contact({ requestingLeads, requesterName }: { requestingLeads: boolean;
           <div className="mb-7 flex items-center justify-between">
             <div>
               <p className="text-sm font-medium text-foreground">Start a conversation</p>
-              <p className="mt-1 text-[11px] text-muted-foreground">Usually a good idea.</p>
             </div>
-            <span className="font-mono text-[11px] text-accent-cyan/70">FORM / 001</span>
           </div>
           <div className="flex flex-col gap-5">
             <div className="flex flex-col gap-2">

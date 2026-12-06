@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useLiteLanding } from "./use-lite-landing";
 import { AnimatePresence, animate, motion, useInView, useMotionValue, useMotionValueEvent, useReducedMotion } from "framer-motion";
-import { ArrowUpRight, Bot, Check, ChevronRight, Database, Layers, Radar, RefreshCw, Search, ShieldCheck, Sparkles, Terminal } from "lucide-react";
+import { ArrowUpRight, Bot, Check, ChevronRight, Database, Layers, Radar, RefreshCw, Search, ShieldCheck, Terminal } from "lucide-react";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 // Only aggregate values are sent to the public homepage, never individual records.
@@ -75,19 +75,19 @@ export function ProductMetrics({ metrics: initialMetrics }: { metrics: PlatformM
     <section ref={ref} aria-label="LeadGen platform statistics" className="cinema-metrics cinema-metrics-live relative isolate overflow-hidden border-y border-[#649ac4]/30 px-4 py-4 sm:px-6 sm:py-6">
       <div aria-hidden="true" className="cinema-metrics-light pointer-events-none absolute inset-0" />
       <div className="relative mx-auto max-w-[1380px]">
-        <div className="mb-3 flex items-center justify-between gap-2 font-mono text-[9px] uppercase tracking-[.16em] text-[#a5bbce] sm:mb-4 sm:text-[10px]">
+        <div className="mb-3 flex items-center justify-between gap-2 text-xs font-medium text-[#B6C8D7] sm:mb-4 sm:text-sm">
           <span className="flex items-center gap-2"><span className="size-1.5 rounded-full bg-[#91e9ff] shadow-[0_0_12px_#91e9ff]" /> Real-time statistics</span>
           <span className="text-right text-[#92b6d1]">{metrics ? (stale ? "Last available platform totals" : "Platform totals") : "Statistics temporarily unavailable"}</span>
         </div>
         <div className="grid grid-cols-2 gap-px overflow-hidden border border-[#6895b0]/25 bg-[#759cb4]/20 md:grid-cols-4">
           {items.map(({ value, label, note, Icon }, i) => (
             <motion.div key={label} initial={reduced ? false : { opacity: .65, y: 12 }} animate={active || reduced ? { opacity: 1, y: 0 } : { opacity: .65, y: 12 }} transition={{ duration: reduced ? 0 : .65, delay: reduced ? 0 : i * .09, ease: EASE }} className="cinema-metric relative min-w-0 overflow-hidden p-3 sm:p-5">
-              <div className="relative flex items-center justify-between gap-2"><span className="font-mono text-[9px] tracking-widest text-[#8caec8]">0{i + 1}</span><Icon aria-hidden className="size-4 text-[#79dfff] sm:size-5" /></div>
-              <div className="relative mt-2 min-w-0 break-words font-display text-[clamp(2rem,4vw,4rem)] leading-none text-[#b5efff]" aria-label={value == null ? "Unavailable" : value.toLocaleString("en-US")}>
+              <div className="relative flex items-center justify-end gap-2"><Icon aria-hidden className="size-4 text-[#79dfff] sm:size-5" /></div>
+              <div className="relative mt-2 min-w-0 break-words font-display tabular-nums text-[clamp(2rem,4vw,4rem)] leading-none text-[#b5efff]" aria-label={value == null ? "Unavailable" : value.toLocaleString("en-US")}>
                 {value == null ? "—" : <CountUp value={value} active={active} reduced={reduced} delay={i * .12} />}
               </div>
               <p className="relative mt-2 text-xs font-medium leading-snug text-[#e1f3ff] sm:text-sm">{label}</p>
-              <p className="relative mt-1 text-[10px] leading-tight text-[#9cb3c6] sm:text-xs">{note}</p>
+              <p className="relative mt-1 text-xs leading-snug text-[#A9BFCE]">{note}</p>
               <motion.div aria-hidden="true" className="absolute bottom-0 left-0 h-[2px] w-full origin-left bg-gradient-to-r from-[#8befff] via-[#599cff] to-transparent" initial={false} animate={{ scaleX: active || reduced ? 1 : 0 }} transition={{ duration: reduced ? 0 : 1.2, delay: reduced ? 0 : .12 + i * .12, ease: EASE }} />
               {active && !reduced && <motion.span aria-hidden="true" className="cinema-stat-sweep pointer-events-none absolute inset-0" initial={{ x: "-115%" }} animate={{ x: "115%" }} transition={{ duration: 1.05, delay: i * .12, ease: EASE }} />}
             </motion.div>
@@ -129,21 +129,20 @@ export function AgentShowcase({ isAuthenticated }: { isAuthenticated: boolean })
     <section id="ai-agent" aria-labelledby="agent-heading" className="cinema-agent relative isolate scroll-mt-24 overflow-hidden px-4 pb-12 pt-8 sm:px-6 lg:px-10 lg:pb-24 lg:pt-16">
       <div aria-hidden="true" className="cinema-agent-ambient pointer-events-none absolute inset-0 -z-10" />
       <div className="relative mx-auto max-w-[1380px] border-t border-[#89b4cc]/30 pt-5 sm:pt-8">
-        <div className="flex items-center justify-between gap-2 font-mono text-[9px] uppercase tracking-[.19em] text-[#a8c5d9] sm:text-xs"><span className="flex items-center gap-2"><span className="h-[3px] w-7 bg-[#91e9ff]" /> Intelligence layer</span><span className="text-right">Agent / 002</span></div>
-        <div className="mt-6 grid items-end gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,.55fr)] lg:gap-12">
+        <div className="grid items-end gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,.55fr)] lg:gap-12">
           <motion.h2 id="agent-heading" initial={reduced || lite ? false : { opacity: 0, y: 44, filter: "blur(10px)", clipPath: "inset(0 0 100% 0)" }} whileInView={{ opacity: 1, y: 0, filter: "blur(0px)", clipPath: "inset(0 0 0% 0)" }} viewport={{ once: lite, amount: .18 }} transition={{ duration: reduced ? 0 : .85, ease: EASE }} className="font-display text-[clamp(2.5rem,6.1vw,6.5rem)] leading-[1.04] text-[#f0f7ff]">Meet the intelligence<br className="hidden sm:block" /> <span className="midnight-spectrum-ink">behind the search.</span></motion.h2>
           <motion.p initial={reduced || lite ? false : { opacity: 0, x: 26 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: lite, amount: .2 }} transition={{ duration: reduced ? 0 : .65, ease: EASE }} className="max-w-sm text-sm leading-6 text-[#b6c8d7] sm:text-base sm:leading-7">Ask in plain English. LeadGen AI can search your saved leads, prioritize prospects, explain your stats, and prepare a new search for confirmation.</motion.p>
         </div>
         <div className="mt-6 grid items-center gap-5 lg:mt-10 lg:grid-cols-[minmax(0,1fr)_minmax(140px,.7fr)_minmax(0,1fr)] lg:gap-6">
           <motion.div initial={reduced || lite ? false : { opacity: 0, x: -30 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: lite, amount: .25 }} transition={{ duration: reduced ? 0 : .7, ease: EASE }} className="relative z-10 min-w-0">
-            <div className="mb-3 flex items-center gap-2 font-mono text-[10px] uppercase tracking-wider text-[#9bdff9]"><Sparkles className="size-4" /> Try a conversation</div>
+            <div className="mb-3 flex items-center gap-2 text-sm font-medium text-[#B9D9E8]">Try a conversation</div>
             <div className="grid grid-cols-3 gap-1.5 lg:grid-cols-1 lg:gap-2" aria-label="Choose a sample AI conversation">
               {SCENARIOS.map((item, i) => <motion.button key={item.label} type="button" aria-pressed={scenarioIndex === i} onClick={() => { setScenarioIndex(i); replay(); }} whileTap={reduced ? undefined : { scale: .96 }} className={`cinema-agent-choice relative flex min-h-11 min-w-0 items-center justify-center gap-2 overflow-hidden border px-2 py-2.5 text-center text-[11px] font-medium sm:text-xs lg:justify-start lg:px-4 lg:py-3 lg:text-left lg:text-sm ${scenarioIndex === i ? "border-[#91e9ff]/75 text-[#e9f8ff]" : "border-[#83b4d2]/25 text-[#a9bdcf] hover:border-[#91e9ff]/60"}`}>
                 {scenarioIndex === i && <motion.span layoutId={reduced ? undefined : "cinema-agent-choice"} className="absolute inset-0 bg-gradient-to-r from-[#51caff]/20 to-[#5d79ed]/10" transition={{ type: "spring", stiffness: 360, damping: 32 }} />}
-                <span className="relative hidden font-mono text-xs text-[#7eb9dc] lg:block">0{i + 1}</span><span className="relative">{item.label}</span><ChevronRight className="relative ml-auto hidden size-4 text-[#91e9ff] lg:block" />
+                <span className="relative">{item.label}</span><ChevronRight className="relative ml-auto hidden size-4 text-[#91e9ff] lg:block" />
               </motion.button>)}
             </div>
-            <p className="mt-3 text-[11px] leading-relaxed text-[#a6b9c9] sm:text-xs">Interactive demonstration. No real account data, Gemini calls or Apify charges.</p>
+            <p className="mt-3 text-[11px] leading-relaxed text-[#a6b9c9] sm:text-xs">Example conversation only. No live AI or search requests.</p>
             <Link href={isAuthenticated ? "/dashboard" : "/register"} className="mt-4 inline-flex items-center gap-2 text-xs font-semibold text-[#b5efff] hover:text-white sm:text-sm">{isAuthenticated ? "Open your AI workspace" : "Try LeadGen AI"}<ArrowUpRight className="size-4" /></Link>
           </motion.div>
           {/* The section-aware fixed globe is visible through this central aperture. */}
@@ -163,12 +162,12 @@ export function AgentShowcase({ isAuthenticated }: { isAuthenticated: boolean })
             <motion.div initial={reduced || lite ? false : { opacity: 0, y: 55, scale: .94, clipPath: "inset(20% 0 0 0)" }} whileInView={{ opacity: 1, y: 0, scale: 1, clipPath: "inset(0% 0 0 0)" }} viewport={{ once: lite, amount: .15 }} transition={{ duration: reduced ? 0 : .8, ease: EASE }} className="cinema-agent-console relative min-w-0 overflow-hidden border border-[#75c1f5]/40 p-3 sm:p-5">
               <div aria-hidden="true" className="cinema-console-scan pointer-events-none absolute inset-0" />
               <div className="relative flex items-center justify-between gap-2 border-b border-[#8bc4ea]/25 pb-3">
-                <div className="flex min-w-0 items-center gap-2.5"><span className="cinema-agent-icon flex size-9 shrink-0 items-center justify-center border border-[#91e9ff]/45 bg-[#1b4771]/55 text-[#b9f0ff]"><Bot className="size-5" /></span><div className="min-w-0"><p className="truncate text-sm font-semibold text-[#e3f5ff]">LeadGen AI</p><p className="mt-0.5 font-mono text-[9px] uppercase tracking-wider text-[#a1bdd1]">Interactive preview</p></div></div>
+                <div className="flex min-w-0 items-center gap-2.5"><span className="cinema-agent-icon flex size-9 shrink-0 items-center justify-center border border-[#91e9ff]/45 bg-[#1b4771]/55 text-[#b9f0ff]"><Bot className="size-5" /></span><div className="min-w-0"><p className="truncate text-sm font-semibold text-[#e3f5ff]">LeadGen AI</p><p className="mt-0.5 text-xs text-[#AFC2D0]">Interactive preview</p></div></div>
                 <motion.button type="button" onClick={replay} whileTap={reduced ? undefined : { rotate: -25, scale: .9 }} className="inline-flex min-h-10 shrink-0 items-center gap-1.5 px-2 text-[11px] text-[#c0eaff] hover:bg-[#91e9ff]/10" aria-label="Replay sample conversation"><RefreshCw className="size-3.5"/> Replay</motion.button>
               </div>
               <AnimatePresence mode="wait" initial={false}>
                 <motion.div key={lite ? scenarioIndex : `${scenarioIndex}-${run}`} initial={reduced || lite ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={reduced || lite ? undefined : { opacity: 0, y: -8 }} transition={{ duration: reduced || lite ? 0 : .22 }} className="relative space-y-2.5 pt-3">
-                  <div className="ml-4 border border-[#8bcbff]/25 bg-[#1a3453]/80 p-3 sm:ml-8"><span className="font-mono text-[9px] uppercase tracking-wider text-[#91e9ff]">You</span><p className="mt-1 text-xs leading-5 text-[#eef8ff] sm:text-sm">{scenario.prompt}</p></div>
+                  <div className="ml-4 border border-[#8bcbff]/25 bg-[#1a3453]/80 p-3 sm:ml-8"><span className="text-xs font-medium text-[#91e9ff]">You</span><p className="mt-1 text-xs leading-5 text-[#eef8ff] sm:text-sm">{scenario.prompt}</p></div>
                   <div className="grid grid-cols-2 gap-1.5" aria-label="Demo tool execution">
                     {[{ Icon: Terminal, title: scenario.intent, text: scenario.detail }, { Icon: Database, title: scenario.action, text: scenario.tool }].map((item, i) => <motion.div key={item.title} initial={false} animate={{ opacity: step >= i + 1 ? 1 : .45, y: step >= i + 1 || reduced ? 0 : 5 }} transition={{ duration: reduced ? 0 : .35, ease: EASE }} className={`min-w-0 border p-2 sm:p-3 ${step >= i+1 ? "border-[#8edbff]/40 bg-[#16364c]/65" : "border-[#8edbff]/15 bg-[#0a1828]/60"}`}><item.Icon className="mb-1 size-4 text-[#86dfff]"/><p className="text-[11px] font-medium leading-tight text-[#e0f1ff] sm:text-xs">{item.title}</p><p className="mt-1 break-words text-[10px] leading-tight text-[#a2bdd0]">{item.text}</p></motion.div>)}
                   </div>
@@ -179,7 +178,7 @@ export function AgentShowcase({ isAuthenticated }: { isAuthenticated: boolean })
                   </div>
                 </motion.div>
               </AnimatePresence>
-              <div className="relative mt-3 flex items-center justify-between gap-2 border-t border-[#8bc4ea]/25 pt-2.5 font-mono text-[9px] uppercase tracking-wider text-[#9ebdd1]"><span className="flex items-center gap-1.5"><ShieldCheck className="size-3.5 text-[#91e9ff]"/> Sample only</span><span>{step < 3 ? "Processing" : "Response ready"}</span></div>
+              <div className="relative mt-3 flex items-center justify-between gap-2 border-t border-[#8bc4ea]/25 pt-2.5 text-xs text-[#AFC2D0]"><span className="flex items-center gap-1.5"><ShieldCheck className="size-3.5 text-[#91e9ff]"/> Sample only</span><span>{step < 3 ? "Processing" : "Response ready"}</span></div>
             </motion.div>
           </div>
         </div>

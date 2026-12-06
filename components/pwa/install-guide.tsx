@@ -60,13 +60,11 @@ export function InstallGuide() {
       <div className={styles.container}>
         <header className={styles.header}>
           <Link href="/" prefetch={false} className={styles.back}><ArrowLeft aria-hidden="true" /> Back to LeadGen</Link>
-          <span className={styles.headerLabel}>LEADGEN / INSTALL</span>
         </header>
         <div className={styles.workspace}>
           <section className={styles.intro} aria-labelledby="install-title">
-            <p className={styles.eyebrow}><span /> THE LEADGEN APP</p>
-            <h1 id="install-title">Your workspace.<br /> <em>One tap away.</em></h1>
-            <p className={styles.description}>Install LeadGen on your phone or desktop for a dedicated app window and faster access to your leads. Same account, same workspace.</p>
+            <h1 id="install-title">Install LeadGen</h1>
+            <p className={styles.description}>Install LeadGen on your phone or desktop and keep using your existing account.</p>
             <div className={styles.actions}>
               {installed ? <Link href="/" prefetch={false} className={styles.primary}><Check aria-hidden="true" /> Open LeadGen <ArrowRight aria-hidden="true" /></Link> :
                 pending || prompt ? <button className={styles.primary} type="button" onClick={install} disabled={pending}><Download aria-hidden="true" /> {pending ? "Opening installer…" : "Install LeadGen"} <ArrowRight aria-hidden="true" /></button> :
@@ -85,7 +83,6 @@ export function InstallGuide() {
             </div>
           </section>
           <section id="installation-steps" className={styles.guide} aria-labelledby="guide-title" tabIndex={-1}>
-            <div className={styles.guideHeader}><span className={styles.guideIndex}>QUICK SETUP</span><span>3 steps</span></div>
             <h2 id="guide-title">Install on your device</h2>
             <p className={styles.guideDescription}>Choose your device to see the right instructions.</p>
             <div className={styles.deviceSwitch} role="group" aria-label="Choose a device">

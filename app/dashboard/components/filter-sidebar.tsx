@@ -74,7 +74,7 @@ export function FilterSidebar({ filters, onChange, categories, locations, mobile
           </div>
           <div>
             <h2 className="text-sm font-semibold tracking-tight">Filters</h2>
-            <p className="mt-0.5 text-[11px] text-muted-foreground">Refine leads which are already loaded</p>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">Filter the leads currently loaded.</p>
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -162,7 +162,6 @@ export function FilterSidebar({ filters, onChange, categories, locations, mobile
       <motion.section variants={staggerItem} className="space-y-3">
         <div>
           <h3 className="text-xs font-semibold tracking-wide">Contact signals</h3>
-          <p className="mt-1 text-[11px] text-muted-foreground">Find leads with or without contact details</p>
         </div>
 
         <div className="space-y-3">
@@ -188,7 +187,6 @@ export function FilterSidebar({ filters, onChange, categories, locations, mobile
         <div className="flex items-start justify-between gap-2">
           <div>
             <h3 className="text-xs font-semibold tracking-wide">Categories</h3>
-            <p className="mt-1 text-[11px] leading-4 text-muted-foreground">Taken from your loaded leads</p>
           </div>
           {filters.niches.length > 0 && (
             <span className="shrink-0 rounded-full bg-accent-violet/10 px-2 py-0.5 text-[10px] font-medium tabular-nums text-accent-violet">

@@ -139,3 +139,24 @@
 .credentialDivider { display:flex; align-items:center; gap:12px; margin:20px 0 2px; color:var(--muted); font-size:12px; }
 .credentialDivider span { height:1px; flex:1; background:#7da7c329; }
 .legacyForm input[readonly] { color:var(--muted); }
+
+/* New password-registration step only. Existing login styles are untouched. */
+.otpPanel { display:flex; flex-direction:column; gap:12px; border:1px solid #385b72; border-radius:14px; padding:20px 16px; background:linear-gradient(140deg,#14283c,#0a1421); }
+.otpKicker { font-size:10px; font-weight:650; letter-spacing:.16em; color:#8edbf1; }
+.legacyForm .otpInput { height:64px; font-family:ui-monospace,monospace; text-align:center; letter-spacing:.38em; padding-inline:8px; font-size:clamp(23px,6vw,30px); font-weight:650; color:#a3edff; }
+.otpHint,.otpNotice { font-size:12px; color:#a5bbcd; line-height:1.6; }
+.otpNotice { color:#a1e8d6; }
+.otpActions { display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+.otpActions button { color:#a3edff; font-size:12px; min-height:40px; cursor:pointer; text-align:left; }
+.otpActions button:disabled { opacity:.5; cursor:default; }
+
+/* Text hierarchy: readable forms, quiet instructions, expressive display. */
+.title { letter-spacing: -.018em; line-height: 1.12; }
+.subtitle { font-size: 16px; overflow-wrap: anywhere; }
+.legacyForm label { font-size: 14px; font-weight: 550; }
+.otpPanel { background: #101e2c; }
+.legacyForm .otpInput { font-family: var(--font-space-grotesk), var(--font-inter), sans-serif; font-variant-numeric: tabular-nums; letter-spacing: .26em; }
+.otpHint, .otpNotice, .otpActions button { font-size: 13px; }
+.otpActions button { min-height: 44px; }
+.error { font-size: 14px; }
+.submit { font-weight: 600; }

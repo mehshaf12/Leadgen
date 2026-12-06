@@ -30,14 +30,9 @@ export default async function AdminLayout({ children }: { children: ReactNode })
                 <ShieldCheck className="size-5" aria-hidden="true" />
               </div>
               <div>
-                <div className="mb-1.5 flex flex-wrap items-center gap-2">
-                  <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-accent-cyan">Restricted access</span>
-                  <span className="size-1 rounded-full bg-border" />
-                  <span className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">Internal tools</span>
-                </div>
                 <h1 className="font-display text-2xl font-semibold tracking-[-0.045em] sm:text-3xl">Admin console</h1>
                 <p className="mt-1.5 max-w-2xl text-sm leading-6 text-muted-foreground">
-                  Monitor growth, review account activity, and keep the LeadGen platform healthy.
+                  Manage accounts, usage and search activity.
                 </p>
               </div>
             </div>

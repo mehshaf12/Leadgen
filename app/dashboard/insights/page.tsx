@@ -120,7 +120,7 @@ function StatCard({
       />
       <div className="relative flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.15em] text-muted-foreground">
+          <p className="text-xs font-medium text-muted-foreground">
             {label}
           </p>
           {loading ? (
@@ -293,15 +293,11 @@ export default function InsightsPage() {
             className="mb-7 flex flex-col justify-between gap-5 border-b border-white/[0.08] pb-6 sm:mb-8 sm:flex-row sm:items-end sm:pb-7"
           >
             <div className="max-w-2xl">
-              <div className="mb-3 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-                <span className="size-1.5 rounded-full bg-accent-cyan shadow-[0_0_10px_var(--accent-cyan)]" />
-                Workspace <span className="text-white/20">/</span> Analytics
-              </div>
               <h1 className="font-display text-3xl font-semibold tracking-[-0.055em] text-foreground sm:text-4xl lg:text-[2.75rem]">
-                Insights<span className="text-gradient">.</span>
+                Insights
               </h1>
               <p className="mt-2.5 max-w-xl text-sm leading-6 text-muted-foreground sm:text-[15px]">
-                Understand what you&apos;re discovering, spot your strongest markets, and track lead activity over time.
+                Lead activity, market coverage and contact availability.
               </p>
             </div>
 

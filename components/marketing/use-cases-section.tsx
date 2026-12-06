@@ -593,7 +593,7 @@ function DesktopUseCases() {
     >
       {USE_CASES.map((item, i) => <span key={item.id} data-use-case-anchor={`use-case-${item.id}`} aria-hidden="true" className="pointer-events-none absolute left-0 h-px w-px" style={{ top: `${sceneTravel * (i + .5)}svh` }} />)}
       <div ref={stageRef} className="usecase-pinned-stage sticky top-0 flex h-[100svh] flex-col pt-[clamp(76px,10vh,96px)] pb-4">
-        <div className="usecase-pinned-label mb-4 shrink-0 flex items-center justify-between border-b border-[#91e9ff]/20 pb-3 font-mono text-[10px] uppercase tracking-[.2em] text-[#a4c6dd]">
+        <div className="usecase-pinned-label mb-4 shrink-0 flex items-center justify-between border-b border-[#91e9ff]/20 pb-3 text-xs font-medium text-[#B2C9D8]">
           <span className="flex items-center gap-3"><span className="h-px w-8 bg-[#91e9ff]" /> Use cases</span>
           <span className="tabular-nums text-[#91e9ff]">0{active + 1} / 0{count}</span>
         </div>
@@ -718,10 +718,10 @@ function StackedUseCases() {
   const native = useSyncExternalStore(subscribeNativeScene, getNativeScene, getServerNativeScene);
   return (
     <div className="usecase-cinema-stack mx-auto max-w-2xl flex-col gap-4 px-3 pb-8 pt-4 sm:gap-8 sm:px-6 sm:pb-12 sm:pt-6">
-      <div className="flex items-center gap-2 border-b border-[#91e9ff]/20 pb-2 font-mono text-[10px] uppercase tracking-[.19em] text-[#a4c6dd]"><span className="h-px w-6 bg-[#91e9ff]" /> Use cases</div>
+      <div className="flex items-center gap-2 border-b border-[#91e9ff]/20 pb-2 text-xs font-medium text-[#B2C9D8]"><span className="h-px w-6 bg-[#91e9ff]" /> Use cases</div>
       {USE_CASES.map((useCase, index) => (
         <motion.article key={useCase.id} id={`use-case-${useCase.id}`} data-use-case-anchor={`use-case-${useCase.id}`} initial={reduced ? false : { opacity: .65, y: 26, scale: .97 }} whileInView={{ opacity: 1, y: 0, scale: 1 }} viewport={{ once: true, amount: .12 }} transition={{ duration: reduced ? 0 : .65, ease: [0.16, 1, 0.3, 1] }} className="usecase-cinema-card relative scroll-mt-24 min-w-0 rounded-2xl border border-border/70 bg-card/35 p-3 sm:p-4">
-          <div className="mb-2 flex items-center gap-2 text-[10px] font-medium uppercase tracking-[0.16em] text-accent-violet sm:mb-4">
+          <div className="mb-2 flex items-center gap-2 text-xs font-medium text-accent-violet sm:mb-4">
             <span className="tabular-nums">0{index + 1} / 0{USE_CASES.length}</span>
             <span className="h-px w-6 bg-accent-violet/50" />
             <span className="truncate text-muted-foreground">{useCase.title}</span>

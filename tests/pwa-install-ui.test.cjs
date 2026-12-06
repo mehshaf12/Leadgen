@@ -41,12 +41,12 @@ const get = (tree, predicate) => nodes(tree).find(predicate);
 const active = tree => get(tree, n => n.type === 'button' && n.props['aria-pressed'] === true);
 const primary = tree => get(tree, n => n.props?.className === 'primary');
 
-test('navbar contains one shared installation link in both visible navigation layouts', () => {
-  assert.equal((navSource.match(/<InstallAppLink onClick=\{closeMenus\}/g) || []).length, 2);
-  assert.equal((navSource.match(/!pwaInstalled && <InstallAppLink/g) || []).length, 2);
-  assert.match(navSource, /href="\/install"\s+prefetch=\{false\}/);
-  assert.match(navSource, /Desktop actions[\s\S]*?hidden items-center gap-1\.5 lg:flex[\s\S]*?<InstallAppLink/);
-  assert.match(navSource, /Mobile actions:[\s\S]*?lg:hidden[\s\S]*?<InstallAppLink/);
+test('navbar contains one shared installation button in both visible navigation layouts', () => {
+  assert.equal((navSource.match(/<InstallAppButton onClick=\{closeMenus\}/g) || []).length, 2);
+  assert.equal((navSource.match(/!pwaInstalled && <InstallAppButton/g) || []).length, 2);
+  assert.doesNotMatch(navSource, /href="\/install"/);
+  assert.match(navSource, /Desktop actions[\s\S]*?hidden items-center gap-1\.5 lg:flex[\s\S]*?<InstallAppButton/);
+  assert.match(navSource, /Mobile actions:[\s\S]*?lg:hidden[\s\S]*?<InstallAppButton/);
   assert.doesNotMatch(navSource, /requestPwaInstall\(|beforeinstallprompt/);
 });
 test('device detection handles desktop, Android, iPhone and desktop-mode iPad', () => {

@@ -991,3 +991,22 @@ html, .dashboard-scope, #mobile-navigation, .midnight-chat-panel, .midnight-chat
 @keyframes lg-native-pin { from { opacity:0; transform:scale(0); } to { opacity:1; transform:scale(1); } }
 @keyframes lg-native-progress { from { transform:scaleX(0); } to { transform:scaleX(var(--scene-progress)); } }
 @keyframes lg-native-scan { from { transform:translateX(-120%); } to { transform:translateX(120%); } }
+
+/* Editorial typography refinement. Keep the existing font files, motion and
+   palette. Fastelar is the brand voice; Space Grotesk gives dense workspace
+   headings a distinct technical rhythm; Inter Tight remains the reading face. */
+body { font-kerning: normal; letter-spacing: .008em; }
+.midnight-marketing :is(h2.font-display, .midnight-discovery .font-display) { letter-spacing: -.018em; }
+.midnight-marketing :is(h2, h3) { text-wrap: balance; }
+.dashboard-scope :is(h1, h2, h3).font-display {
+  font-family: var(--font-space-grotesk), var(--font-sans);
+  font-weight: 600;
+  letter-spacing: -.025em;
+}
+.dashboard-scope :is(td, th, dd, .tabular-nums),
+.cinema-metrics .tabular-nums { font-variant-numeric: tabular-nums; }
+.dashboard-scope :is(h1, h2, h3) { text-wrap: balance; }
+/* Keep compact data labels legible without inflating table rows. */
+.dashboard-scope th { letter-spacing: .015em; }
+.midnight-discovery .midnight-manifest { box-shadow: 0 8px 24px rgb(0 5 12 / 18%); }
+.midnight-discovery .midnight-manifest:hover { box-shadow: 0 10px 28px rgb(0 5 12 / 24%); }

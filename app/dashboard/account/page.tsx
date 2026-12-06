@@ -52,9 +52,6 @@ export default async function AccountPage() {
       <div className="mx-auto flex max-w-3xl flex-col gap-3 px-3 py-4 sm:gap-6 sm:px-8 sm:py-10">
         <header>
           <h1 className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">My account</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Your profile details and quick links.
-          </p>
         </header>
 
         {/* Profile */}
@@ -90,9 +87,7 @@ export default async function AccountPage() {
               <div>
                 <p className="text-sm font-semibold">Lead usage</p>
                 <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                  Each account can generate up to {usage.limit} leads in total. LeadGen is a
-                  student portfolio project, so the limit keeps API costs down. Deleting leads
-                  doesn&apos;t give them back.
+                  Your allowance is {usage.limit} leads. Deleting leads does not restore credits.
                 </p>
               </div>
               <span className="shrink-0 rounded-full border border-accent-violet/30 bg-accent-violet/10 px-2.5 py-1 text-[11px] text-accent-violet">

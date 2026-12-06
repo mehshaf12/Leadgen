@@ -105,7 +105,7 @@ function Stat({
         className={`pointer-events-none absolute inset-0 -z-10 bg-gradient-to-br ${styles.glow} via-transparent to-transparent opacity-80 transition-opacity duration-300 group-hover:opacity-100`}
       />
       <div className="flex items-start justify-between gap-3">
-        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground sm:text-xs">
+        <p className="text-xs font-medium text-muted-foreground sm:text-sm">
           {label}
         </p>
         <span className={`flex size-9 shrink-0 items-center justify-center rounded-xl border ${styles.icon}`}>
@@ -268,17 +268,9 @@ export default async function AdminOverviewPage() {
     <div className="flex flex-col gap-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <div className="mb-2 inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-accent-cyan">
-            <span className="size-1.5 rounded-full bg-accent-cyan" />
-            Platform overview
-          </div>
           <h2 className="font-display text-2xl font-semibold tracking-[-0.04em] sm:text-3xl">
-            Overview <span className="text-muted-foreground/50">/</span>{" "}
-            <span className="text-gradient">Performance</span>
+            Platform overview
           </h2>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-            A clear view of account growth, lead usage, and search activity across LeadGen.
-          </p>
         </div>
         <div className="inline-flex items-center gap-2 rounded-full border border-border/80 bg-card/60 px-3 py-2 text-xs text-muted-foreground">
           <Activity className="size-3.5 text-accent-cyan" aria-hidden="true" />
