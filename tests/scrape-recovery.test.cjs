@@ -41,8 +41,8 @@ function harness({globalCount=0,minuteCount=0,dayCount=0,remaining=50,active=0,d
     const snapshot=new Map(counters),before=[reserved,jobs,proposalState];
     try{return await fn(tx)}catch(e){counters.clear();for(const [k,v] of snapshot)counters.set(k,v);[reserved,jobs,proposalState]=before;throw e}
   }};
-  const {startScrape}=load('lib/scrape/start-scrape.ts',{'next/server':{after:fn=>fn()},'@prisma/client':{Prisma},'@/lib/prisma':{prisma},'@/lib/usage':{getLeadUsage:async()=>({remaining:remaining-reserved})},'@/lib/security/rate-limit':rate,'@/lib/mock-scraper':{runMockScrapeJob:async()=>{workers++}}},env);
-  return {run:(count)=>startScrape({userId:'user',organizationId:'org',keyword:'dentist',location:'Lahore',count,...(proposal?{proposalId:'proposal'}:{})}),state:()=>({counts:keys.map(k=>counters.get(k)),reserved,jobs,workers,proposalState})};
+  const {startScrape}=load('lib/scrape/start-scrape.ts',{'next/server':{after:fn=>fn()},'@prisma/client':{Prisma},'@/lib/prisma':{prisma},'@/lib/usage':{getLeadUsage:async()=>({remaining:remaining-reserved})},'@/lib/security/rate-limit':rate,'@/lib/mock-scraper':{runMockScrapeJob:async()=>{workers++}},'@/lib/search-client':load('lib/search-client.ts',{})},env);
+  return {run:(count,keyword='dentist',location='Lahore')=>startScrape({userId:'user',organizationId:'org',keyword,location,count,...(proposal?{proposalId:'proposal'}:{})}),state:()=>({counts:keys.map(k=>counters.get(k)),reserved,jobs,workers,proposalState})};
 }
 test('manual scrape passes original 8-job threshold with database-compatible 10-lead reservation',async()=>{
   for(const globalCount of [8,100,299]){const h=harness({globalCount});await h.run();assert.deepEqual(h.state(),{counts:[1,1,globalCount+1],reserved:10,jobs:1,workers:1,proposalState:'PENDING'})}
@@ -80,4 +80,8 @@ test('both real routes retain safe diagnostics and original manual validation',(
   const manual=fs.readFileSync(path.join(root,'app/api/scrape/route.ts'),'utf8');const ai=fs.readFileSync(path.join(root,'app/api/chat/confirm-scrape/route.ts'),'utf8');
   assert.match(manual,/max\(10\)/);assert.match(manual,/safeScrapeError\(e\)/);assert.match(ai,/safeScrapeError\(error\)/);assert.match(ai,/count:proposal.requestedCount/);
   const input=load('lib/scrape/maps-input.ts',{});assert.equal(input.mapsInput('dentist','Lahore',10).maxCrawledPlacesPerSearch,10);assert.throws(()=>input.mapsInput('dentist','Lahore',11));
+});
+
+test('malformed manual and confirmed search are rejected before reservations or provider starts',async()=>{
+  for(const proposal of [false,true]){const h=harness({proposal});const before=h.state();await assert.rejects(h.run(4,'d??...,>>','Islamabad'),e=>e.status===400&&e.code==='VALIDATION_FAILED');assert.deepEqual(h.state(),before);}
 });

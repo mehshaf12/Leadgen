@@ -1,8 +1,9 @@
 import { jobFailureMessage } from "@/lib/scrape/job-failure";
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { chatAccess, ChatAccessError } from "@/lib/chat/access";
 import { prisma } from "@/lib/prisma";
 import { getLeadUsage } from "@/lib/usage";
+import { canRecoverExistingScrape, recoverExistingScrape } from "@/lib/mock-scraper";
 
 export const runtime = "nodejs";
 
@@ -18,12 +19,17 @@ export async function GET(request: NextRequest) {
       orderBy: { createdAt: "desc" },
       take: jobId ? 1 : 5,
       select: { id: true, status: true, keyword: true, location: true, requestedCount: true,
-        resultCount: true, errorMessage: true, createdAt: true, updatedAt: true, completedAt: true, startedAt: true },
+        resultCount: true, errorMessage: true, createdAt: true, updatedAt: true, completedAt: true, startedAt: true, nextAttemptAt: true, providerRunId: true, startIntentAt: true },
     });
     if (jobId && !jobs.length) return NextResponse.json({ error: "Job not found" }, { status: 404 });
+    const due = jobs.filter(job => canRecoverExistingScrape(job));
+    if (due.length) {
+      try { after(async () => { await Promise.all(due.map(job => recoverExistingScrape(job.id, organizationId).catch(() => {}))); }); }
+      catch { console.warn("[chat/job-status] recovery scheduling unavailable"); }
+    }
     const usage = await getLeadUsage(organizationId);
     return NextResponse.json({
-      jobs: jobs.map(job => ({
+      jobs: jobs.map(({ nextAttemptAt, providerRunId, startIntentAt, ...job }) => ({
         ...job,
         // Do not leak raw provider errors to the UI; log them on the server.
         errorMessage: jobFailureMessage(job.status, job.errorMessage),

@@ -7,6 +7,7 @@ import { readLimitedJson, RequestSecurityError } from "@/lib/security/requests";
 import { enforceSecurityRateLimit, SecurityRateLimitError } from "@/lib/security/rate-limit";
 import { getLeadUsage, type LeadUsage } from "@/lib/usage";
 import { performanceTrace } from "@/lib/server/performance-trace";
+import { searchTextError, manualSearchError } from "@/lib/search-client";
 
 const requestSchema = z.object({
   query: z
@@ -38,12 +39,15 @@ const SYSTEM_PROMPT = `You extract a business search intent from a short user qu
 - "keyword" is the kind of business or niche being searched for — this can be ANY category, not just common ones.
 - If either piece is genuinely missing from the query, return null for that field.
 - Do not invent a location or keyword that isn't implied by the query.
+- For gibberish, unrelated questions, greetings, or requests that are not business searches, return null for both fields. Do not force arbitrary words into either field.
 
 Examples:
 "restaurants in lahore" -> {"location": "Lahore", "keyword": "restaurants"}
 "computer shops in hostel city" -> {"location": "Hostel City, Islamabad", "keyword": "computer shops"}
 "find gyms near DHA phase 2" -> {"location": "DHA Phase 2", "keyword": "gyms"}
-"dentists" -> {"location": null, "keyword": "dentists"}`;
+"dentists" -> {"location": null, "keyword": "dentists"}
+"asdfghjkl" -> {"location": null, "keyword": null}
+"hello, how are you?" -> {"location": null, "keyword": null}`;
 
 // Constrains Gemini to always return exactly this shape — far more
 // reliable than relying on prompt instructions alone, which is what was
@@ -110,6 +114,7 @@ async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
 /** Turns whatever Gemini threw into a clear message and the right HTTP status. */
 function describeGeminiError(error: unknown) {
   
+  if (error instanceof AiTimeoutError) return { status: 504, code: "AI_TIMEOUT", message: "AI search took too long. Retry or use manual search." };
   const rawStatus = (error as { status?: unknown } | null)?.status;
   const status = typeof rawStatus === "number" ? rawStatus : undefined;
   const text = error instanceof Error ? error.message.toLowerCase() : "";
@@ -170,6 +175,9 @@ export async function POST(request: NextRequest) {
       return fail(parsed.error.issues[0]?.message ?? "Invalid request.", 400, "INVALID_QUERY");
     }
     const { query } = parsed.data;
+    if (!/\p{L}/u.test(query)) return fail("Enter a business type and location, for example restaurants in Islamabad.", 422, "NOTHING_FOUND");
+    const queryError = searchTextError(query);
+    if (queryError) return fail(queryError + " Try restaurants in Islamabad.", 422, "INVALID_QUERY");
     trace.mark("validation");
 
     // 4. The AI key must be configured.
@@ -228,8 +236,8 @@ export async function POST(request: NextRequest) {
       rawText = response.text;
     } catch (error) {
       outcome = "failed";
-      console.error("[api/ai/parse-query] Gemini unavailable", error instanceof Error ? error.name : "unknown");
       const { message, status, code } = describeGeminiError(error);
+      console.error("[api/ai/parse-query] Gemini unavailable", code, status);
       return fail(message, status, code);
     }
 
@@ -243,25 +251,30 @@ export async function POST(request: NextRequest) {
       extracted = JSON.parse(cleanJsonText(rawText));
     } catch {
       console.error("[api/ai/parse-query] failed to parse model output");
-      return fail("Couldn't understand that search. Try rephrasing it.", 422, "AI_UNREADABLE");
+      return fail("AI search returned an unreadable answer. Retry or use manual search.", 502, "AI_UNREADABLE");
     }
 
+    if (!extracted || typeof extracted !== "object" ||
+        !(extracted.location === null || typeof extracted.location === "string") ||
+        !(extracted.keyword === null || typeof extracted.keyword === "string")) {
+      return fail("AI search returned an incomplete answer. Retry or use manual search.", 502, "AI_UNREADABLE");
+    }
     const location = tidy(extracted?.location);
     const keyword = tidy(extracted?.keyword);
 
     if (!location && !keyword) {
       return fail(
-        "Couldn't find a location or business type in that search. Try something like “restaurants in Lahore”.",
+        "Couldn't find a business type and location. Try something like “restaurants in Islamabad”.",
         422,
         "NOTHING_FOUND"
       );
     }
 
-    // One of the two can be missing ("dentists" has no location). The page fills
-    // in what was found, and `missing` says what is left for the user to type.
+    // Incomplete intent must not trigger a paid scrape.
+    if (!location) return fail("Which city or area should we search? Try restaurants in Islamabad.", 422, "MISSING_LOCATION");
+    if (!keyword) return fail("What type of businesses should we search for? Try restaurants in Islamabad.", 422, "MISSING_KEYWORD");
+    if (typeof extracted.location !== "string" || typeof extracted.keyword !== "string" || manualSearchError(extracted.location, extracted.keyword)) return fail("Enter a valid business type and location, such as restaurants in Islamabad.", 422, "INVALID_QUERY");
     const missing: string[] = [];
-    if (!location) missing.push("location");
-    if (!keyword) missing.push("keyword");
 
     trace.mark("format");
     outcome = "success";

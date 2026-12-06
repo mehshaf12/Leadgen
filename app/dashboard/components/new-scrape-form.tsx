@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ProgressRing } from "@/components/ui/progress-ring";
+import { manualSearchError, searchJson } from "@/lib/search-client";
 
 export interface ScrapePrefill {
   location: string;
@@ -22,6 +23,7 @@ interface NewScrapeFormProps {
   prefill?: ScrapePrefill | null;
   draft?: { location: string; keyword: string } | null;
   onStatusChange?: (status: ScrapeStatus) => void;
+  disabled?: boolean;
 }
 
 export type JobPhase = "idle" | "submitting" | "running" | "completed" | "failed";
@@ -32,8 +34,8 @@ export type ScrapeStatus = {
   message: string;
 };
 
-const POLL_INTERVAL_MS = 1500;
-const MAX_POLL_ATTEMPTS = 40; // ~60s safety ceiling in case something stalls
+const POLL_INTERVAL_MS = 3000;
+const POLL_DEADLINE_MS = 180_000; // Observation only; does not cancel a server job.
 
 // Real Apify runs (actor cold start + crawling + enrichment) typically take
 // ~25-35s, not the ~10s the old mock scraper took. This is calibrated to
@@ -49,11 +51,11 @@ const STATUS_MESSAGES = [
   "Reading ratings & reviews…",
   "Enriching contact details…",
   "Verifying results…",
-  "Almost done…",
+  "Waiting for the search provider…",
 ];
 const STATUS_MESSAGE_INTERVAL_MS = 5000;
 
-export function NewScrapeForm({ onComplete, prefill, draft, onStatusChange }: NewScrapeFormProps) {
+export function NewScrapeForm({ onComplete, prefill, draft, onStatusChange, disabled = false }: NewScrapeFormProps) {
   const reduceMotion = useReducedMotion();
   const [location, setLocation] = useState("");
   const [keyword, setKeyword] = useState("");
@@ -62,7 +64,13 @@ export function NewScrapeForm({ onComplete, prefill, draft, onStatusChange }: Ne
   const [resultCount, setResultCount] = useState<number | null>(null);
   const [progress, setProgress] = useState(0);
   const [statusIndex, setStatusIndex] = useState(0);
-  const pollAttempts = useRef(0);
+  const activeRun = useRef<AbortController | null>(null);
+  const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    activeRun.current?.abort();
+    if (pollTimer.current) clearTimeout(pollTimer.current);
+    activeRun.current = null;
+  }, []);
   const lastPrefillNonce = useRef<number | null>(null);
   useEffect(() => {
     if (!draft) return;
@@ -77,9 +85,9 @@ export function NewScrapeForm({ onComplete, prefill, draft, onStatusChange }: Ne
     const interval = setInterval(() => {
       const elapsed = Date.now() - start;
       // This is an estimated visual indicator, not live Apify percent data.
-      // It approaches 99% smoothly; only a verified COMPLETED job reaches 100%.
-      const estimated = 99 * (1 - Math.exp(-elapsed / (ESTIMATED_DURATION_MS / 3)));
-      setProgress(Math.min(99, estimated));
+      // No live provider percentage is available. After the estimate, switch to indeterminate.
+      const estimated = 90 * (1 - Math.exp(-elapsed / (ESTIMATED_DURATION_MS / 3)));
+      setProgress(elapsed >= ESTIMATED_DURATION_MS ? -1 : Math.min(90, estimated));
     }, 350);
     return () => clearInterval(interval);
   }, [phase]);
@@ -107,100 +115,93 @@ export function NewScrapeForm({ onComplete, prefill, draft, onStatusChange }: Ne
       phase,
       progress,
       message:
-        phase === "running" ? STATUS_MESSAGES[statusIndex] :
+        phase === "running" ? (progress < 0 ? "Still waiting for the provider. Credits remain reserved." : STATUS_MESSAGES[statusIndex]) :
         phase === "submitting" ? "Starting your search…" :
         phase === "completed" ? `Found ${resultCount ?? 0} new leads.` :
         phase === "failed" ? (error ?? "Scrape failed.") : "",
     });
   }, [phase, progress, statusIndex, resultCount, error, onStatusChange]);
 
-  async function pollJobStatus(jobId: string) {
-    pollAttempts.current = 0;
-
-    const poll = async (): Promise<void> => {
-      pollAttempts.current += 1;
-
-      try {
-        const res = await fetch(`/api/scrape/${jobId}`);
-        if (!res.ok) throw new Error(`Status check failed (${res.status})`);
-        const job = await res.json();
-
-        if (job.status === "COMPLETED") {
-          setPhase("completed");
-          setResultCount(job.resultCount);
-          onComplete();
-          return;
-        }
-
-        if (job.status === "FAILED") {
-          setPhase("failed");
-          setError(job.errorMessage ?? "Scrape job failed");
-          return;
-        }
-
-        if (pollAttempts.current >= MAX_POLL_ATTEMPTS) {
-          setPhase("failed");
-          setError("Job is taking longer than expected. Check back later.");
-          return;
-        }
-
-        setTimeout(poll, POLL_INTERVAL_MS);
-      } catch (err) {
-        console.error("[NewScrapeForm] polling error:", err);
-        setPhase("failed");
-        setError("Lost connection while checking job status.");
-      }
+  function pollJobStatus(jobId: string, controller: AbortController) {
+    const deadline = Date.now() + POLL_DEADLINE_MS;
+    let failures = 0;
+    const current = () => activeRun.current === controller && !controller.signal.aborted;
+    const finish = (phase: "completed" | "failed", message?: string, count?: number) => {
+      if (!current()) return;
+      activeRun.current = null;
+      setPhase(phase);
+      if (message) setError(message);
+      if (phase === "completed") { setResultCount(count ?? 0); onComplete(); }
     };
-
-    await poll();
+    const unknown = () => finish("failed", "Search may still be running. Check Recent activity before starting another search.");
+    const poll = async (): Promise<void> => {
+      if (!current()) return;
+      if (Date.now() >= deadline) { unknown(); return; }
+      try {
+        const { response, body: job } = await searchJson(`/api/scrape/${encodeURIComponent(jobId)}`, { cache: "no-store" }, Math.min(15_000, Math.max(1, deadline - Date.now())), controller.signal);
+        if (!current()) return;
+        if (!response.ok || !job || !["PENDING", "RUNNING", "COMPLETED", "FAILED"].includes(job.status)) {
+          if ([401, 403, 404].includes(response.status)) { unknown(); return; }
+          throw new Error("Status unavailable");
+        }
+        failures = 0;
+        if (job.status === "COMPLETED") { finish("completed", undefined, job.resultCount); return; }
+        if (job.status === "FAILED") { finish("failed", job.errorMessage ?? "Search failed. Try again."); return; }
+      } catch {
+        if (!current()) return;
+        if (++failures >= 3) { unknown(); return; }
+      }
+      if (Date.now() >= deadline) { unknown(); return; }
+      pollTimer.current = setTimeout(() => void poll(), POLL_INTERVAL_MS);
+    };
+    void poll();
   }
 
   async function runScrape(targetLocation: string, targetKeyword: string) {
+    if (activeRun.current) return;
     setError(null);
     setResultCount(null);
-
-    if (!targetLocation.trim() || !targetKeyword.trim()) {
-      setError("Both location and keyword are required.");
+    const validation = manualSearchError(targetLocation, targetKeyword);
+    if (validation) {
+      setPhase("failed");
+      setError(validation);
       return;
     }
-
+    const controller = new AbortController();
+    activeRun.current = controller;
     setPhase("submitting");
-
     try {
-      const res = await fetch("/api/scrape", {
+      const { response: res, body } = await searchJson("/api/scrape", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ location: targetLocation, keyword: targetKeyword }),
-      });
-
+        body: JSON.stringify({ location: targetLocation.trim(), keyword: targetKeyword.trim() }),
+      }, 45_000, controller.signal);
+      if (activeRun.current !== controller || controller.signal.aborted) return;
       if (!res.ok) {
-        const body = await res.json().catch(() => null);
-        // Quota, rate-limit, and validation responses are expected application
-        // states. Show them inline without throwing into the Next.js dev overlay.
+        activeRun.current = null;
         setPhase("failed");
         setError(
           body?.code === "LEAD_LIMIT_REACHED"
             ? "Your available lead allowance is exhausted or already reserved. Check your usage before trying again."
-            : typeof body?.error === "string"
-              ? body.error
-              : `Unable to start scrape (${res.status}).`
+            : typeof body?.error === "string" ? body.error : `Unable to start search (${res.status}).`
         );
         return;
       }
-
-      const { jobId } = await res.json();
+      if (typeof body?.jobId !== "string" || !body.jobId) throw new Error("Missing job identifier");
       setPhase("running");
-      pollJobStatus(jobId);
-    } catch (err) {
-      console.warn("[NewScrapeForm] unexpected submit failure:", err);
+      pollJobStatus(body.jobId, controller);
+    } catch {
+      if (activeRun.current !== controller || controller.signal.aborted) return;
+      activeRun.current = null;
       setPhase("failed");
-      setError(err instanceof Error ? err.message : "Failed to start job");
+      // A timed-out POST may have created a paid job. Never auto-resubmit it.
+      setError("Couldn't confirm the search started. Check Recent activity before trying again.");
     }
   }
 
   function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
-    runScrape(location, keyword);
+    if (!disabled) void runScrape(location, keyword);
   }
 
   useEffect(() => {
@@ -208,11 +209,13 @@ export function NewScrapeForm({ onComplete, prefill, draft, onStatusChange }: Ne
     lastPrefillNonce.current = prefill.nonce;
     setLocation(prefill.location);
     setKeyword(prefill.keyword);
-    runScrape(prefill.location, prefill.keyword);
+    void runScrape(prefill.location, prefill.keyword);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [prefill]);
 
   const isBusy = phase === "submitting" || phase === "running";
+  const validation = manualSearchError(location, keyword);
+  const cannotSubmit = isBusy || disabled || Boolean(validation);
 
   return (
     <form onSubmit={handleSubmit} aria-busy={isBusy}>
@@ -225,10 +228,12 @@ export function NewScrapeForm({ onComplete, prefill, draft, onStatusChange }: Ne
             <MapPin className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               id="location"
-              placeholder="e.g. Lahore"
+              placeholder="e.g. Islamabad"
               value={location}
               onChange={(e) => setLocation(e.target.value)}
-              disabled={isBusy}
+              maxLength={120}
+              required
+              disabled={isBusy || disabled}
               className="h-10 w-full min-w-0 pl-9 text-base sm:w-44 sm:text-sm"
             />
           </div>
@@ -242,17 +247,19 @@ export function NewScrapeForm({ onComplete, prefill, draft, onStatusChange }: Ne
             <Tag className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               id="keyword"
-              placeholder="e.g. Dentist"
+              placeholder="e.g. Restaurant"
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
-              disabled={isBusy}
+              maxLength={120}
+              required
+              disabled={isBusy || disabled}
               className="h-10 w-full min-w-0 pl-9 text-base sm:w-44 sm:text-sm"
             />
           </div>
         </div>
 
-        <motion.div whileHover={reduceMotion || isBusy ? undefined : { y: -2, boxShadow: "0 9px 28px rgba(139,92,246,.22)" }} whileTap={reduceMotion || isBusy ? undefined : { scale: .96 }} transition={{ type: "spring", stiffness: 440, damping: 26 }} className="col-span-2 rounded-lg sm:col-span-1">
-        <Button type="submit" disabled={isBusy} className="h-10 w-full gap-1.5 sm:w-auto">
+        <motion.div whileHover={reduceMotion || cannotSubmit ? undefined : { y: -2, boxShadow: "0 9px 28px rgba(139,92,246,.22)" }} whileTap={reduceMotion || cannotSubmit ? undefined : { scale: .96 }} transition={{ type: "spring", stiffness: 440, damping: 26 }} className="col-span-2 rounded-lg sm:col-span-1">
+        <Button type="submit" disabled={cannotSubmit} aria-describedby={validation ? "manual-search-hint" : undefined} className="h-10 w-full gap-1.5 sm:w-auto">
           <Sparkles className="size-4" />
           {phase === "submitting" && "Starting…"}
           {phase === "running" && "Scraping…"}
@@ -261,6 +268,9 @@ export function NewScrapeForm({ onComplete, prefill, draft, onStatusChange }: Ne
         </Button>
         </motion.div>
 
+        {validation && !isBusy && (
+          <p id="manual-search-hint" className="col-span-2 w-full text-xs text-muted-foreground sm:col-span-full">{validation}</p>
+        )}
         <AnimatePresence mode="wait">
           {phase === "running" && (
             <motion.div
@@ -271,9 +281,9 @@ export function NewScrapeForm({ onComplete, prefill, draft, onStatusChange }: Ne
               className="col-span-2 w-full min-w-0 rounded-xl border border-accent-violet/15 bg-accent-violet/[.035] p-3 sm:col-span-full"
             >
               <ProgressRing
-                progress={progress}
+                progress={progress < 0 ? undefined : progress}
                 label="Searching businesses"
-                sublabel={`${STATUS_MESSAGES[statusIndex]} · Estimated progress`}
+                sublabel={progress < 0 ? "Still waiting for the provider. Credits remain reserved." : `${STATUS_MESSAGES[statusIndex]} · Estimated progress`}
               />
             </motion.div>
           )}
@@ -294,6 +304,7 @@ export function NewScrapeForm({ onComplete, prefill, draft, onStatusChange }: Ne
           {phase === "failed" && error && (
             <motion.span
               key="failed"
+              role="alert"
               initial={{ opacity: 0, y: -6 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}

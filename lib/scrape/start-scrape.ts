@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getLeadUsage } from "@/lib/usage";
 import { enforceSecurityRateLimitInTx, SecurityRateLimitError } from "@/lib/security/rate-limit";
 import { runMockScrapeJob } from "@/lib/mock-scraper";
+import { manualSearchError } from "@/lib/search-client";
 
 export class ScrapeStartError extends Error {
   constructor(public status: number, public code: string, message: string) { super(message); }
@@ -12,6 +13,8 @@ export class ScrapeStartError extends Error {
 export async function startScrape(args: { userId: string; organizationId: string; keyword: string; location: string; count?: number; proposalId?: string }) {
   const { userId, organizationId, keyword, location, count: requestedCount, proposalId } = args;
   if (requestedCount !== undefined && (!Number.isInteger(requestedCount) || requestedCount < 1 || requestedCount > 10)) throw new ScrapeStartError(400, "INVALID_COUNT", "Only 1–10 leads per scrape are allowed.");
+  const validation = manualSearchError(location, keyword);
+  if (validation) throw new ScrapeStartError(400, "VALIDATION_FAILED", validation);
   // SERIALIZABLE transaction ensures that competing job creation and confirmation checks see a consistent state.
   let job;
   try {

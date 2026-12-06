@@ -158,6 +158,7 @@ export function ChatWidget() {
           const info = json.jobs?.[0];
           if (!cancelled && info) {
             setMessages(prev => prev.map(item => item.id === m.id ? { ...item, job: { status: info.status, resultCount: info.resultCount, stale: info.stale } } : item));
+            if (info.status === "FAILED") window.dispatchEvent(new Event("leadgen:usage-changed"));
             // Refresh loaded dashboard businesses and statistics exactly once
             // for each completed chat scrape. Never create another scrape here.
             if (info.status === "COMPLETED" && !refreshedJobsRef.current.has(m.jobId!)) {
@@ -184,6 +185,7 @@ export function ChatWidget() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Scrape confirmation failed.");
       setMessages(m => m.map(x => x.id === localMessageId ? { ...x, jobId: data.jobId, job: { status: "PENDING", resultCount: 0, stale: false }, error: undefined } : x));
+      window.dispatchEvent(new Event("leadgen:usage-changed"));
     } catch (e) {
       setMessages(m => m.map(x => x.id === localMessageId ? { ...x, error: e instanceof Error ? e.message : "Failed to confirm." } : x));
     } finally { setConfirming(null); }
@@ -480,6 +482,10 @@ export function ChatWidget() {
           transition={simpleTransition}
           className="assistant-launcher pointer-events-auto absolute"
         >
+          <span className="assistant-launcher-label" aria-hidden="true">
+            <span className="assistant-launcher-label-short">AI agent</span>
+            <span className="assistant-launcher-label-long">Ask your AI agent</span>
+          </span>
           <span className="assistant-launcher-shell" aria-hidden="true">
             <span className="assistant-launcher-visor">
               <span className="assistant-launcher-eyes" />

@@ -22,6 +22,7 @@ import { BusinessRowSkeleton } from "@/components/ui/skeleton";
 import { FavoriteButton } from "@/components/ui/favorite-button";
 import { Checkbox } from "@/components/ui/checkbox";
 import type { BusinessDTO } from "@/lib/types";
+import { LeadPhone } from "./lead-phone";
 
 export const statusVariant: Record<BusinessDTO["status"], "default" | "secondary" | "destructive" | "outline" | "success"> = {
   NEW: "secondary",
@@ -61,6 +62,7 @@ export function BusinessTable({
     [rawData]
   );
 
+  const showEmail = data.some(business => Boolean(business.email?.trim()));
   const columns = useMemo<ColumnDef<BusinessDTO>[]>(() => {
     const base: ColumnDef<BusinessDTO>[] = [];
 
@@ -90,6 +92,11 @@ export function BusinessTable({
       ...base,
       { accessorKey: "name", header: "Business" },
       {
+        accessorKey: "phone",
+        header: "Phone",
+        cell: ({ row }) => <LeadPhone phone={row.original.phone} interactive={!selectionMode} />,
+      },
+      {
         accessorKey: "category",
         header: "Category",
         cell: ({ row }) => <Badge variant="outline" className="font-normal">{row.original.category}</Badge>,
@@ -117,18 +124,18 @@ export function BusinessTable({
           ? <Check className="size-4 text-accent-cyan" />
           : <Minus className="size-4 text-muted-foreground/50" />,
       },
-      {
+      ...(showEmail ? [{
         accessorKey: "email",
         header: "Email",
-        cell: ({ row }) => <span className={row.original.email ? "" : "text-muted-foreground"}>{row.original.email ?? "—"}</span>,
-      },
+        cell: ({ row }) => <span className={row.original.email?.trim() ? "" : "text-muted-foreground"}>{row.original.email?.trim() || "—"}</span>,
+      } satisfies ColumnDef<BusinessDTO>] : []),
       {
         accessorKey: "status",
         header: "Status",
         cell: ({ row }) => <Badge variant={statusVariant[row.original.status]}>{row.original.status}</Badge>,
       },
     ];
-  }, [selectionMode, selectedIds, onToggleSelect]);
+  }, [selectionMode, selectedIds, onToggleSelect, showEmail]);
 
   const table = useReactTable({
     data,
@@ -175,7 +182,7 @@ export function BusinessTable({
               );
             })}
 
-            {!isInitialLoad && data.length === 0 && !isLoading && (
+            {!isInitialLoad && data.length === 0 && !isLoading && !error && (
               <TableRow className="hover:bg-transparent">
                 <TableCell colSpan={columns.length} className="h-48 text-center">
                   <div className="flex flex-col items-center gap-2 text-muted-foreground">

@@ -868,24 +868,92 @@ html, .dashboard-scope, #mobile-navigation, .midnight-chat-panel, .midnight-chat
 }
 
 
-/* The asymmetric lower corner gives the assistant its speech-bubble silhouette. */
+/* Expandable assistant: compact, labeled on touch screens, and anchored at the robot. */
 .assistant-launcher {
   --launcher-gap: 16px;
-  width: 56px;
-  height: 56px;
+  --launcher-size: 56px;
+  --launcher-compact: 132px;
+  --launcher-expanded: 207px;
+  width: var(--launcher-compact);
+  max-width: calc(100vw - 2 * max(var(--launcher-gap), env(safe-area-inset-right), env(safe-area-inset-left)));
+  height: var(--launcher-size);
   right: max(var(--launcher-gap), env(safe-area-inset-right));
   bottom: max(var(--launcher-gap), env(safe-area-inset-bottom));
-  border-radius: 46% 46% 46% 15%;
+  border-radius: 999px;
   cursor: pointer;
-  outline-offset: 5px;
+  outline-offset: 4px;
+  transform-origin: bottom right;
+  isolation: isolate;
 }
 .assistant-launcher:focus-visible { outline: 3px solid #9dfaff; }
-.assistant-launcher-shell {
+.assistant-launcher-label {
+  position: absolute;
+  inset: 7px calc(var(--launcher-size) * .45) 7px 0;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  border: 1px solid #77cadd55;
+  border-radius: 999px;
+  background: linear-gradient(110deg, #152d3c, #102432 70%, #153848);
+  box-shadow: 0 5px 18px #020c16a0, inset 0 1px #a2efff16;
+  color: #d5f5fa;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .005em;
+  white-space: nowrap;
+  text-align: left;
+}
+.assistant-launcher-label::after {
+  content: "";
   position: absolute;
   inset: 0;
+  background: linear-gradient(108deg, transparent 20%, #b9f6ff20 48%, transparent 76%);
+  transform: translateX(-110%);
+  pointer-events: none;
+}
+.assistant-launcher-label-short,
+.assistant-launcher-label-long {
+  position: absolute;
+  left: 14px;
+  pointer-events: none;
+}
+.assistant-launcher-label-long { opacity: 0; transform: translateX(-5px); }
+.assistant-launcher:focus-visible { width: var(--launcher-expanded); }
+.assistant-launcher:focus-visible .assistant-launcher-label-short { opacity: 0; transform: translateX(-5px); }
+.assistant-launcher:focus-visible .assistant-launcher-label-long { opacity: 1; transform: none; }
+@media (hover: hover) and (pointer: fine) {
+  .assistant-launcher:hover { width: var(--launcher-expanded); }
+  .assistant-launcher:hover .assistant-launcher-label-short { opacity: 0; transform: translateX(-5px); }
+  .assistant-launcher:hover .assistant-launcher-label-long { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* Width changes only on the absolute launcher, not the dashboard layout. */
+  .assistant-launcher { transition: width 280ms cubic-bezier(.2,.75,.25,1); }
+  .assistant-launcher-label-short, .assistant-launcher-label-long { transition: opacity 140ms ease-out, transform 220ms ease-out; }
+  .assistant-launcher-label { animation: assistant-label-arrive 300ms 160ms ease-out both; }
+  .assistant-launcher:focus-visible .assistant-launcher-label::after { animation: assistant-label-sheen 650ms ease-out both; }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .assistant-launcher:hover .assistant-launcher-label::after { animation: assistant-label-sheen 650ms ease-out both; }
+}
+@keyframes assistant-label-arrive {
+  from { opacity: 0; transform: translateX(8px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes assistant-label-sheen {
+  from { transform: translateX(-110%); }
+  to { transform: translateX(110%); }
+}
+.assistant-launcher-shell {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: var(--launcher-size);
+  height: var(--launcher-size);
   display: grid;
   place-items: center;
-  border-radius: inherit;
+  border-radius: 46% 46% 46% 15%;
   border: 1px solid #abfaff;
   background: radial-gradient(ellipse at 28% 14%, #dcffff, transparent 46%),
     linear-gradient(150deg, #91ffec 8%, #58dbea 48%, #4596dc 92%);
@@ -921,7 +989,7 @@ html, .dashboard-scope, #mobile-navigation, .midnight-chat-panel, .midnight-chat
   clip-path: polygon(50% 0, 63% 37%, 100% 50%, 63% 63%, 50% 100%, 37% 63%, 0 50%, 37% 37%);
 }
 @media (min-width: 640px) {
-  .assistant-launcher { --launcher-gap: 28px; width: 64px; height: 64px; }
+  .assistant-launcher { --launcher-gap: 28px; --launcher-size: 64px; --launcher-compact: 144px; --launcher-expanded: 224px; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .assistant-launcher-shell { animation: assistant-peek 7s 0.8s infinite; }

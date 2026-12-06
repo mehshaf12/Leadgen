@@ -102,6 +102,65 @@ export async function runMockScrapeJob(jobId: string) {
   }
 }
 
+/** Only recover due jobs, and allow the original start callback its existing lease window. */
+export function canRecoverExistingScrape(job: Pick<ScrapeJob, "status" | "nextAttemptAt" | "providerRunId" | "startIntentAt" | "createdAt">, now = new Date()) {
+  return (job.status === "PENDING" || job.status === "RUNNING") && job.nextAttemptAt <= now &&
+    Boolean(job.providerRunId || job.startIntentAt || +now - +job.createdAt >= leaseMs);
+}
+
+/** Recover an existing job without starting an Actor or replaying a paid request.
+ * A live worker owns its lease; an expired lease can be fenced off atomically.
+ */
+export async function recoverExistingScrape(jobId: string, organizationId: string, cancel = false): Promise<"settled" | "busy" | "pending" | "unconfirmed"> {
+  const token = randomUUID();
+  const now = new Date();
+  const [job] = await prisma.scrapeJob.updateManyAndReturn({
+    where: { id: jobId, organizationId, status: { in: [...active] }, nextAttemptAt: { lte: now },
+      // Give the original start callback the existing lease window before closing an unstarted job.
+      ...(cancel ? {} : { OR: [{ providerRunId: { not: null } }, { startIntentAt: { not: null } }, { createdAt: { lte: new Date(+now - leaseMs) } }] }) },
+    data: { status: "RUNNING", leaseToken: token, nextAttemptAt: new Date(+now + leaseMs) },
+  });
+  if (!job) return "busy";
+  const owner = { id: job.id, leaseToken: token, status: "RUNNING" as const };
+  try {
+    if (!job.providerRunId) {
+      // An intent without a run ID may correspond to a paid request whose response was lost.
+      // Follow the existing reconciliation policy; never start another run.
+      const result = await settle(job, token, [], job.startIntentAt ? ambiguousStart : cancel ? "Search cancelled before provider start. Allowance released." : "Search did not start. Allowance released.");
+      return result === undefined ? "busy" : "settled";
+    }
+    if (!process.env.APIFY_API_TOKEN) return "unconfirmed";
+    const client = new ApifyClient({ token: process.env.APIFY_API_TOKEN, maxRetries: 0 });
+    const runClient = client.run(job.providerRunId);
+    let run = await runClient.get();
+    if (!run) return "unconfirmed";
+    if (cancel && ["READY", "RUNNING"].includes(run.status)) {
+      // Explicit administrator action only. ABORTING is not a terminal status.
+      await runClient.abort();
+      run = await runClient.get();
+      if (!run) return "unconfirmed";
+    }
+    if (run.status === "SUCCEEDED") {
+      const { items } = await client.dataset(run.defaultDatasetId).listItems({ limit: job.reservedCount });
+      const rows = formatBusinesses(items.slice(0, job.reservedCount), job);
+      const result = await settle(job, token, rows);
+      return result === undefined ? "busy" : "settled";
+    }
+    if (["FAILED", "TIMED-OUT", "ABORTED"].includes(run.status)) {
+      const result = await settle(job, token, [], "Provider search failed or was cancelled. Allowance released.");
+      return result === undefined ? "busy" : "settled";
+    }
+    return "pending";
+  } catch {
+    console.warn("[scrape_worker] existing run recovery unconfirmed");
+    return "unconfirmed";
+  } finally {
+    // If settlement committed, its fence is already gone. Otherwise allow a later check.
+    // A newer owner's lease must never be cleared by this request.
+    await prisma.scrapeJob.updateMany({ where: owner, data: { leaseToken: null, nextAttemptAt: new Date(Date.now() + 5000) } }).catch(() => {});
+  }
+}
+
 export async function reconcileScrapes() {
   const due = await prisma.scrapeJob.findMany({where: {status: {in: [...active]}, nextAttemptAt: {lte: new Date()}},
     orderBy: {nextAttemptAt: "asc"}, take: 4, select: {id: true}});

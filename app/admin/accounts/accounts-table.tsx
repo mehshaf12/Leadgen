@@ -140,21 +140,26 @@ function AccountDrawer({
   const [resetting, setResetting] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [jobs, setJobs] = useState<Job[] | null>(null);
+  const [jobBusy, setJobBusy] = useState(false);
+  const [jobRevision, setJobRevision] = useState(0);
+  const [jobsError, setJobsError] = useState(false);
+  const busy = saving || resetting || jobBusy;
 
   useEffect(() => {
     let cancelled = false;
+    setJobsError(false);
     fetch(`/api/admin/accounts/${row.id}`, { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : null))
+      .then((res) => { if (!res.ok) throw new Error("Unavailable"); return res.json(); })
       .then((json) => {
         if (!cancelled) setJobs(json?.jobs ?? []);
       })
       .catch(() => {
-        if (!cancelled) setJobs([]);
+        if (!cancelled) setJobsError(true);
       });
     return () => {
       cancelled = true;
     };
-  }, [row.id]);
+  }, [row.id, jobRevision]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -164,7 +169,26 @@ function AccountDrawer({
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
 
+  async function recoverSearch(job: Job, cancel: boolean) {
+    if (busy) return;
+    if (cancel && !window.confirm("Cancel this search? Credits will only be released when recovery confirms it is safe. Completed results are preserved.")) return;
+    setJobBusy(true);
+    setMessage(null);
+    try {
+      const result = await sendPatch(row.id, { action: "recover-search", jobId: job.id, cancel });
+      onChanged(row.id, result);
+      window.dispatchEvent(new Event("leadgen:usage-changed"));
+      setMessage({ ok: true, text: "Search reconciled. Check for other active searches before retrying quota changes." });
+    } catch (error) {
+      setMessage({ ok: false, text: error instanceof Error ? error.message : "Could not check search." });
+    } finally {
+      setJobBusy(false);
+      setJobRevision(value => value + 1);
+    }
+  }
+
   async function save() {
+    if (busy) return;
     const limitNumber = Number(limit);
     if (!Number.isInteger(limitNumber) || limitNumber < 0 || limitNumber > 100000) {
       setMessage({ ok: false, text: "The lead limit must be a whole number from 0 to 100000." });
@@ -185,10 +209,12 @@ function AccountDrawer({
       setMessage({ ok: false, text: error instanceof Error ? error.message : "Couldn't save." });
     } finally {
       setSaving(false);
+      setJobRevision(value => value + 1);
     }
   }
 
   async function resetLeads() {
+    if (busy) return;
     if (!window.confirm("Reset this account's leads generated to 0? They will get their full allowance again.")) {
       return;
     }
@@ -202,6 +228,7 @@ function AccountDrawer({
       setMessage({ ok: false, text: error instanceof Error ? error.message : "Couldn't reset." });
     } finally {
       setResetting(false);
+      setJobRevision(value => value + 1);
     }
   }
 
@@ -271,7 +298,7 @@ function AccountDrawer({
               variant="outline"
               size="sm"
               onClick={resetLeads}
-              disabled={resetting}
+              disabled={busy}
               className="mt-4"
             >
               {resetting ? <Loader2 className="size-4 animate-spin" /> : <RotateCcw className="size-4" />}
@@ -285,15 +312,18 @@ function AccountDrawer({
             </p>
           )}
 
-          <Button type="button" onClick={save} disabled={saving}>
+          <Button type="button" onClick={save} disabled={busy}>
             {saving && <Loader2 className="size-4 animate-spin" />}
             Save changes
           </Button>
         </div>
 
         <div className="mt-8 border-t border-border pt-6">
-          <p className="mb-3 text-sm font-semibold">Recent searches</p>
-          {jobs === null ? (
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <p className="text-sm font-semibold">Recent searches</p>
+            <button type="button" disabled={busy} onClick={() => setJobRevision(value => value + 1)} className="text-xs text-accent-cyan">Refresh</button>
+          </div>
+          {jobsError ? <p className="text-xs text-destructive">Could not load searches. Refresh to try again.</p> : jobs === null ? (
             <p className="text-xs text-muted-foreground">Loading…</p>
           ) : jobs.length === 0 ? (
             <p className="text-xs text-muted-foreground">No searches yet.</p>
@@ -320,6 +350,12 @@ function AccountDrawer({
                   <p className="text-xs text-muted-foreground">
                     {formatDate(job.createdAt)}, {job.resultCount} leads
                   </p>
+                  {(job.status === "RUNNING" || job.status === "PENDING") && (
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void recoverSearch(job, false)}>Check status</Button>
+                      <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void recoverSearch(job, true)}>Cancel search</Button>
+                    </div>
+                  )}
                   {job.errorMessage && (
                     <p className="mt-0.5 truncate text-xs text-destructive">{job.errorMessage}</p>
                   )}

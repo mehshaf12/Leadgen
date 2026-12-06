@@ -45,14 +45,18 @@ test("scrape routes, recovery and accounting on disposable PostgreSQL-compatible
   const org = await prisma.organization.create({data:{name:"Test",slug:"test",leadLimit:2}});
   const user = await prisma.user.create({data:{email:"test@example.invalid",organizationId:org.id}});
   let scope = {organizationId:org.id, userId:user.id};
-  let starts = 0, mode = "running";
+  let starts = 0, mode = "running", aborts = 0, adminEnabled = true;
+  const scheduled = [];
   class FakeApify {
     actor() {return {start:async () => {
       starts++;
       if (mode === "lost-response") throw new Error("simulated network loss");
       return {id:"provider-" + starts};
     }};}
-    run(id) {return {waitForFinish:async () => {
+    run(id) {return {get:async () => {
+      assert.match(id,/^provider-\d+$/);
+      return {status:mode === "running" ? "RUNNING" : mode === "aborting" ? "ABORTING" : mode === "aborted" ? "ABORTED" : "SUCCEEDED",defaultDatasetId:"dataset"};
+    },abort:async () => {aborts++;mode="aborting";return {status:"ABORTING"};},waitForFinish:async () => {
       assert.match(id,/^provider-\d+$/);
       if (mode === "expired-worker") {
         mode = "success";
@@ -62,16 +66,16 @@ test("scrape routes, recovery and accounting on disposable PostgreSQL-compatible
       }
       return {status:mode === "running" ? "RUNNING" : "SUCCEEDED", defaultDatasetId:"dataset"};
     }};}
-    dataset() {return {listItems:async () => ({items:[{title:"Test",placeId:"p1",city:"Lahore",countryCode:"PK"}]})};}
+    dataset() {return {listItems:async () => ({items:[{title:"Test",placeId:mode === "success-new" ? "p2" : "p1",city:"Lahore",countryCode:"PK"}]})};}
   }
   process.env.APIFY_API_TOKEN = "fake-provider";
   process.env.AUTH_SECRET = "test-only";
   process.env.CRON_SECRET = "s".repeat(32);
   const load = loader({
     "@/lib/prisma":{prisma}, "apify-client":{ApifyClient:FakeApify},
-    "next/server":{NextResponse,after:()=>{}}, // simulate losing the wakeup after commit
+    "next/server":{NextResponse,after:fn=>scheduled.push(fn)}, // original starts remain deliberately unscheduled
     "@/lib/chat/access":{chatAccess:async()=>scope,ChatAccessError:class extends Error{}},
-    "@/lib/admin":{requireAdmin:async()=>({user:{}})},
+    "@/lib/admin":{requireAdmin:async()=>adminEnabled ? {user:{}} : null},
     "@/lib/user-status":{clearUserStatus:()=>{}}
   });
   const request = (url, method, data) => new NextRequest("http://localhost"+url,{method,
@@ -135,4 +139,54 @@ test("scrape routes, recovery and accounting on disposable PostgreSQL-compatible
   assert.equal((await (await getJob(disabled.jobId)).json()).status,"FAILED");
   assert.equal(await remainingUsed(),0);
   assert.equal(starts,3);
+
+  // Recovery is limited to existing jobs; do not replay a paid actor start.
+  await prisma.user.update({where:{id:user.id},data:{disabledAt:null}});
+  const action = (id, jobId, cancel=false) => admin.PATCH(request("/api/admin/accounts/"+id,"PATCH",{action:"recover-search",jobId,cancel}),{params:Promise.resolve({id})});
+  mode = "running";
+  const interrupted = await (await post(2)).json();
+  await reconcile();
+  assert.equal(starts,4);
+  await expire(interrupted.jobId);
+  assert.equal((await action(user.id,interrupted.jobId)).status,409);
+  assert.equal(await remainingUsed(),2);
+  assert.equal(aborts,0);
+  await expire(interrupted.jobId);
+  mode = "success-new";
+  const before = scheduled.length;
+  assert.equal((await (await getJob(interrupted.jobId)).json()).status,"RUNNING");
+  assert.equal(scheduled.length,before+1);
+  await scheduled.at(-1)();
+  assert.equal((await (await getJob(interrupted.jobId)).json()).status,"COMPLETED");
+  assert.equal(await remainingUsed(),1);
+  assert.equal(await prisma.business.count(),2);
+  assert.equal(starts,4);
+  assert.equal((await action(user.id,interrupted.jobId,true)).status,200);
+  assert.equal(await remainingUsed(),1);
+  assert.equal(aborts,0);
+  mode = "running";
+  const cancel = await (await post(1)).json();
+  await reconcile();
+  assert.equal(starts,5);
+  await expire(cancel.jobId);
+  adminEnabled=false;
+  assert.equal((await action(user.id,cancel.jobId,true)).status,404);
+  adminEnabled=true;
+  const foreign = await prisma.organization.create({data:{name:"Foreign",slug:"foreign"}});
+  const other = await prisma.user.create({data:{email:"other@example.invalid",organizationId:foreign.id}});
+  assert.equal((await action(other.id,cancel.jobId,true)).status,404);
+  assert.equal(aborts,0);
+  assert.equal((await action(user.id,cancel.jobId,true)).status,409); // still aborting
+  assert.equal(aborts,1);
+  assert.equal(await remainingUsed(),2);
+  assert.equal((await reset()).status,409);
+  await expire(cancel.jobId);
+  mode = "aborted";
+  assert.equal((await action(user.id,cancel.jobId)).status,200);
+  assert.equal((await action(user.id,cancel.jobId,true)).status,200);
+  assert.equal(await remainingUsed(),1);
+  assert.equal(starts,5);
+  assert.equal(aborts,1);
+  assert.equal((await reset()).status,200);
+  assert.equal(await remainingUsed(),0);
 });

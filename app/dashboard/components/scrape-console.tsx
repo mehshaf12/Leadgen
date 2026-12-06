@@ -9,17 +9,16 @@ import { AiSearchBar } from "./ai-search-bar";
 import { NewScrapeForm, type ScrapePrefill, type ScrapeStatus } from "./new-scrape-form";
 import { RecentActivity } from "./recent-activity";
 import type { RecentJobDTO } from "@/lib/types";
+import { searchJson } from "@/lib/search-client";
 
 interface ScrapeConsoleProps {
   onComplete: () => void;
+  onActivityChange: () => void;
   refreshToken: number;
   recentJobs: RecentJobDTO[] | null;
 }
 
 type Usage = { used: number; limit: number; remaining: number; reached: boolean };
-
-/** Show the "N leads left" hint once an account is down to this many. */
-const LOW_LEADS_AT = 10;
 
 /**
  * Everything related to "find new leads" lives in one visually cohesive
@@ -34,9 +33,13 @@ const LOW_LEADS_AT = 10;
  * search forms are locked and a banner explains why; the server enforces the
  * limit too, so this is only the friendly side of it.
  */
-export function ScrapeConsole({ onComplete, refreshToken, recentJobs }: ScrapeConsoleProps) {
+export function ScrapeConsole({ onComplete, onActivityChange, refreshToken, recentJobs }: ScrapeConsoleProps) {
   const [prefill, setPrefill] = useState<ScrapePrefill | null>(null);
   const [usage, setUsage] = useState<Usage | null>(null);
+  const [usageError, setUsageError] = useState(false);
+  const [usageLoading, setUsageLoading] = useState(true);
+  const [usageRevision, setUsageRevision] = useState(0);
+  const [aiPending, setAiPending] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
   const [draft, setDraft] = useState<{ location: string; keyword: string } | null>(null);
   useEffect(() => {
@@ -68,22 +71,43 @@ export function ScrapeConsole({ onComplete, refreshToken, recentJobs }: ScrapeCo
   }, []);
   const reduceMotion = useReducedMotion();
 
-  // Load on mount, and again whenever a search finishes (refreshToken changes).
+  const refreshUsage = useCallback(() => setUsageRevision(value => value + 1), []);
   useEffect(() => {
-    let cancelled = false;
-    fetch("/api/usage", { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((json) => {
-        if (!cancelled && json) setUsage(json);
-      })
-      .catch(() => {});
+    window.addEventListener("leadgen:usage-changed", refreshUsage);
+    window.addEventListener("focus", refreshUsage);
+    const onVisible = () => { if (document.visibilityState === "visible") refreshUsage(); };
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
-      cancelled = true;
+      window.removeEventListener("leadgen:usage-changed", refreshUsage);
+      window.removeEventListener("focus", refreshUsage);
+      document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [refreshToken]);
+  }, [refreshUsage]);
 
-  const reached = usage?.reached ?? false;
-  const low = usage && !usage.reached && usage.remaining <= LOW_LEADS_AT;
+  // Refresh after a job starts/reserves leads, fails/releases them, or completes.
+  // Progress ticks do not trigger requests.
+  const phase = scrapeStatus.phase;
+  useEffect(() => {
+    if (phase === "running" || phase === "failed") onActivityChange();
+  }, [phase, onActivityChange]);
+  useEffect(() => {
+    if (phase === "submitting") return;
+    const controller = new AbortController();
+    setUsageError(false);
+    setUsageLoading(true);
+    void searchJson("/api/usage", { cache: "no-store" }, 20_000, controller.signal)
+      .then(({ response, body }) => {
+        if (controller.signal.aborted) return;
+        if (!response.ok || !body || !Number.isFinite(body.remaining) || !Number.isFinite(body.used) || !Number.isFinite(body.limit) || typeof body.reached !== "boolean") throw new Error("Usage unavailable");
+        setUsage(body);
+      })
+      .catch(() => { if (!controller.signal.aborted) setUsageError(true); })
+      .finally(() => { if (!controller.signal.aborted) setUsageLoading(false); });
+    return () => controller.abort();
+  }, [refreshToken, usageRevision, phase]);
+
+  const reached = !usageError && (usage?.reached ?? false);
+  const searchBusy = phase === "submitting" || phase === "running";
 
   return (
     <div className="relative flex flex-col gap-3 overflow-hidden rounded-2xl border border-accent-violet/15 bg-card/60 p-3 shadow-[0_12px_50px_rgba(0,0,0,.16)] backdrop-blur-xl sm:p-4">
@@ -110,26 +134,27 @@ export function ScrapeConsole({ onComplete, refreshToken, recentJobs }: ScrapeCo
         </div>
       )}
 
-      {low && usage && (
-        <p className="text-xs text-accent-violet">
-          {usage.remaining} {usage.remaining === 1 ? "lead" : "leads"} left on your account
-        </p>
-      )}
+      <div className="relative space-y-1.5 text-xs" aria-live="polite">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="font-medium text-foreground">Leads usage</span>
+          {usage ? <span className="font-medium tabular-nums text-foreground">{usage.used} / {usage.limit}</span> : <span className="text-muted-foreground">{usageError ? "Usage unavailable" : "Checking usage…"}</span>}
+        </div>
+        {usage && <>
+          <div className="h-1.5 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-label="Leads usage (includes reserved leads)" aria-valuemin={0} aria-valuemax={100} aria-valuenow={usage.limit > 0 ? Math.min(100, Math.max(0, Math.round(usage.used / usage.limit * 100))) : 100} aria-valuetext={`${usage.used} of ${usage.limit} used or reserved`}>
+            <div className="h-full rounded-full transition-[width] motion-reduce:transition-none" style={{ width: `${usage.limit > 0 ? Math.min(100, Math.max(0, usage.used / usage.limit * 100)) : 100}%`, background: usage.reached ? "var(--destructive)" : usage.limit > 0 && usage.used / usage.limit >= .8 ? "#e3b36c" : "var(--gradient-signature)" }} />
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-muted-foreground">
+            <span>{usage.remaining} leads left{usageError ? " (last checked)" : ""}</span>
+            {usageLoading && !usageError && <span>Refreshing…</span>}
+          </div>
+        </>}
+        {usageError && <button type="button" onClick={refreshUsage} className="text-muted-foreground underline underline-offset-2">Usage unavailable · Retry</button>}
+      </div>
 
       <div className="pointer-events-none absolute -right-16 -top-24 size-48 rounded-full bg-accent-violet/10 blur-[70px]" aria-hidden="true" />
-      <div className="relative flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-xs font-medium text-foreground"><Sparkles className="size-3.5 text-accent-violet" /> Smart discovery</div>
-        <span className="text-[10px] text-muted-foreground">AI-powered or manual</span>
-      </div>
-      {/* `inert` makes everything inside unclickable and unfocusable while the limit is reached. */}
-      <div
-        inert={reached}
-        aria-disabled={reached}
-        className={`flex flex-col gap-3 transition-opacity duration-300 ${
-          reached ? "opacity-50" : ""
-        }`}
-      >
-        <AiSearchBar onParsed={setPrefill} />
+      {/* Disable search inputs, not the job status or the manual-search toggle. */}
+      <div className="flex flex-col gap-3">
+        <AiSearchBar onParsed={setPrefill} disabled={searchBusy || reached} onPendingChange={setAiPending} />
 
         <motion.button
           type="button"
@@ -154,16 +179,16 @@ export function ScrapeConsole({ onComplete, refreshToken, recentJobs }: ScrapeCo
               className="overflow-hidden"
             >
               <div className="border-t border-border/70 pt-3">
-                <NewScrapeForm onComplete={onComplete} prefill={prefill} draft={draft} onStatusChange={handleStatusChange} />
+                <NewScrapeForm onComplete={onComplete} prefill={prefill} draft={draft} onStatusChange={handleStatusChange} disabled={aiPending || reached} />
               </div>
         </motion.div>
       </div>
 
       {/* Status is independent of manual controls, so AI-triggered jobs remain
           visible when the user collapses the location/keyword form. */}
-      <motion.div
+      {scrapeStatus.phase !== "idle" && <motion.div
         initial={false}
-        animate={{ height: !manualOpen && scrapeStatus.phase !== "idle" ? "auto" : 0, opacity: !manualOpen && scrapeStatus.phase !== "idle" ? 1 : 0 }}
+        animate={{ height: !manualOpen ? "auto" : 0, opacity: !manualOpen ? 1 : 0 }}
         transition={reduceMotion ? { duration: 0 } : { type: "spring", stiffness: 260, damping: 29 }}
         className="overflow-hidden"
         aria-live="polite"
@@ -172,17 +197,17 @@ export function ScrapeConsole({ onComplete, refreshToken, recentJobs }: ScrapeCo
           <div className="flex items-center justify-between gap-3 text-xs">
             <span className="flex min-w-0 items-center gap-2 font-medium text-foreground">
               {scrapeStatus.phase === "completed" ? <CheckCircle2 className="size-4 shrink-0 text-success" /> : scrapeStatus.phase === "failed" ? <AlertCircle className="size-4 shrink-0 text-destructive" /> : <Sparkles className="size-4 shrink-0 text-accent-violet" />}
-              <span className="truncate">{scrapeStatus.message || "Working on your search…"}</span>
+              <span className="min-w-0 break-words">{scrapeStatus.message}</span>
             </span>
-            {scrapeStatus.phase === "running" && <span className="shrink-0 font-mono tabular-nums text-accent-violet">{Math.round(scrapeStatus.progress)}%</span>}
+            {scrapeStatus.phase === "running" && scrapeStatus.progress >= 0 && <span className="shrink-0 font-mono tabular-nums text-accent-violet">{Math.round(scrapeStatus.progress)}%</span>}
           </div>
           {(scrapeStatus.phase === "running" || scrapeStatus.phase === "submitting") && (
-            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-label="Estimated search progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(scrapeStatus.progress)}>
-              <motion.div className="h-full rounded-full bg-gradient-to-r from-accent-violet to-accent-cyan" animate={{ width: `${scrapeStatus.phase === "submitting" ? 2 : scrapeStatus.progress}%` }} transition={reduceMotion ? { duration: 0 } : { duration: 0.45, ease: "easeOut" }} />
+            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-label="Estimated search progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={scrapeStatus.progress < 0 ? undefined : Math.round(scrapeStatus.progress)}>
+              <motion.div className="h-full rounded-full bg-gradient-to-r from-accent-violet to-accent-cyan" animate={scrapeStatus.progress < 0 ? { width: "35%", x: reduceMotion ? "0%" : ["0%", "185%", "0%"] } : { width: `${scrapeStatus.phase === "submitting" ? 2 : scrapeStatus.progress}%`, x: "0%" }} transition={reduceMotion ? { duration: 0 } : scrapeStatus.progress < 0 ? { duration: 2, repeat: Infinity, ease: "linear" } : { duration: 0.45, ease: "easeOut" }} />
             </div>
           )}
         </div>
-      </motion.div>
+      </motion.div>}
 
       <RecentActivity jobs={recentJobs} />
     </div>

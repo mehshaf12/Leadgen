@@ -194,7 +194,7 @@ export function BusinessDrawer({
                   </DetailRow>
                   
                   <DetailRow icon={Phone} label="Primary Phone">
-                    <span className="opacity-90 tracking-wide">{business.phone ?? "—"}</span>
+                    <span className="opacity-90 tracking-wide">{business.phone?.trim() || "Phone number not listed"}</span>
                   </DetailRow>
                   
                   <DetailRow icon={Mail} label="Corporate Email">

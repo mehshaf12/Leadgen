@@ -16,6 +16,7 @@ interface LeadsViewProps {
   filters: FilterState;
   onFiltersChange: (next: FilterState) => void;
   refreshToken: number;
+  totalLeads: number | null;
   onRowClick: (business: BusinessDTO) => void;
   onCategoriesChange: (categories: CategoryOption[]) => void;
   onLocationsChange: (locations: string[]) => void;
@@ -30,6 +31,7 @@ export function LeadsView({
   filters,
   onFiltersChange,
   refreshToken,
+  totalLeads,
   onRowClick,
   onCategoriesChange,
   onLocationsChange,
@@ -101,6 +103,11 @@ export function LeadsView({
   const hasActiveFilters =
     Boolean(filters.city) || filters.minRating > 0 || filters.niches.length > 0 || filters.hasWebsite || filters.hasEmail || Boolean(filters.withoutWebsite || filters.withoutEmail || filters.hasPhone || filters.withoutPhone);
 
+  // Stats counts the whole workspace, while filters apply to loaded pages only.
+  const loadedLabel = hasMore && totalLeads !== null && totalLeads > data.length
+    ? `Showing ${data.length} of ${totalLeads} leads`
+    : hasMore ? `${data.length} loaded${error ? "" : " · more available"}` : `${data.length} leads`;
+
   const filteredExportUrl = `/api/businesses/export?${buildBusinessQuery(filters)}`;
   const selectedExportUrl = `/api/businesses/export?${new URLSearchParams({ ids: Array.from(selectedIds).join(",") })}`;
 
@@ -160,9 +167,9 @@ export function LeadsView({
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex min-w-0 items-center gap-2">
             <h2 className="font-display text-base font-semibold tracking-tight sm:text-lg">Your leads</h2>
-            {!isInitialLoad && (
+            {!isInitialLoad && (!error || data.length > 0) && (
               <span className="rounded-full border border-border bg-white/[.035] px-2 py-0.5 text-[10px] tabular-nums text-muted-foreground sm:text-xs">
-                {hasActiveFilters ? `${filteredData.length} matching` : `${data.length} loaded`}
+                {hasActiveFilters ? `${filteredData.length} matching · ${loadedLabel}` : loadedLabel}
               </span>
             )}
           </div>
@@ -230,7 +237,7 @@ export function LeadsView({
               </motion.div>
             )}
           </AnimatePresence>
-          {selectionMode && <span className="text-[10px] text-muted-foreground">Tap cards to select</span>}
+          {selectionMode && <span className="text-[10px] text-muted-foreground">Select from loaded leads</span>}
         </div>
       </div>
 
@@ -289,7 +296,7 @@ export function LeadsView({
             {hasMore && (
               <Button size="sm" onClick={loadMore} disabled={isLoading} className="gap-1.5">
                 {isLoading ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5 rotate-180" />}
-                {isLoading ? "Loading…" : "Load more leads"}
+                {isLoading ? "Loading…" : error ? "Retry loading leads" : "Load more leads"}
               </Button>
             )}
           </div>
@@ -320,10 +327,12 @@ export function LeadsView({
           hasActiveFilters={hasActiveFilters}
         />
       )}
-      {error && !(data.length > 0 && filteredData.length === 0) && (
-        <div className="flex justify-center pb-3">
-          <Button size="sm" variant="outline" onClick={loadMore} disabled={isLoading}>
-            Retry loading leads
+      {!(data.length > 0 && filteredData.length === 0) && (hasMore || error) && !isInitialLoad && (
+        <div className="flex flex-wrap items-center justify-center gap-2 border-t border-border/60 px-3 py-3">
+          <span className="text-xs text-muted-foreground" aria-live="polite">{loadedLabel}</span>
+          <Button type="button" size="sm" variant="outline" onClick={loadMore} disabled={isLoading} className="gap-1.5">
+            {isLoading && <Loader2 className="size-3.5 animate-spin" />}
+            {isLoading ? "Loading…" : error ? "Retry loading leads" : "Load more leads"}
           </Button>
         </div>
       )}

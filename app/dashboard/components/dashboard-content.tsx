@@ -36,6 +36,9 @@ export function DashboardContent() {
   const reduceMotion = useReducedMotion();
   const [stats, setStats] = useState<StatsResponse | null>(null);
   const [statsLoading, setStatsLoading] = useState(true);
+  const [statsCountValid, setStatsCountValid] = useState(false);
+  const [activityRevision, setActivityRevision] = useState(0);
+  const refreshActivity = useCallback(() => setActivityRevision(value => value + 1), []);
 
   // Statistics and recent activity consume the same authenticated response.
   // Keep it local to this mounted dashboard, never in a cross-user cache.
@@ -47,16 +50,19 @@ export function DashboardContent() {
         const response = await fetch("/api/stats", { cache: "no-store", signal: controller.signal });
         if (!response.ok) throw new Error(`Stats request failed (${response.status})`);
         const result: StatsResponse = await response.json();
-        if (!controller.signal.aborted) setStats(result);
+        if (!controller.signal.aborted) { setStats(result); setStatsCountValid(true); }
       } catch (error) {
-        if (!controller.signal.aborted) console.error("[Dashboard] stats request failed:", error);
+        if (!controller.signal.aborted) {
+          setStatsCountValid(false);
+          console.error("[Dashboard] stats request failed:", error);
+        }
       } finally {
         if (!controller.signal.aborted) setStatsLoading(false);
       }
     }
     void loadStats();
     return () => controller.abort();
-  }, [refreshToken]);
+  }, [refreshToken, activityRevision]);
 
   const handleRowClick = useCallback((business: BusinessDTO) => {
     setSelectedBusiness(business);
@@ -113,7 +119,7 @@ export function DashboardContent() {
               transition={{ type: "spring", stiffness: 170, damping: 23, delay: .06 }}
               aria-label="Find businesses"
             >
-              <ScrapeConsole onComplete={handleScrapeComplete} refreshToken={refreshToken} recentJobs={stats?.recentJobs ?? (statsLoading ? null : [])} />
+              <ScrapeConsole onComplete={handleScrapeComplete} onActivityChange={refreshActivity} refreshToken={refreshToken} recentJobs={stats?.recentJobs ?? (statsLoading ? null : [])} />
             </motion.section>
 
             <motion.div
@@ -141,6 +147,7 @@ export function DashboardContent() {
                 filters={filters}
                 onFiltersChange={setFilters}
                 refreshToken={refreshToken}
+                totalLeads={statsLoading || !statsCountValid ? null : stats?.totalLeads ?? null}
                 onRowClick={handleRowClick}
                 onCategoriesChange={setCategories}
                 onLocationsChange={setLocations}

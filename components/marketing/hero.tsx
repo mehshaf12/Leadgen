@@ -250,7 +250,7 @@ export default function Hero({ isAuthenticated = false }: { isAuthenticated?: bo
             transition={{ duration: 0.7, delay: 0.45, ease: [0.22, 1, 0.36, 1] }}
             className="mx-auto mt-6 max-w-xl text-pretty text-sm leading-6 text-[#C3CED5] sm:mt-8 sm:text-base sm:leading-7 md:text-lg [text-shadow:0_2px_14px_rgba(0,0,0,0.95)]"
           >
-            Find businesses by category and city. Inspect contact availability, refine your shortlist, and take it into your next conversation.
+            Find businesses by category and city, review contact details and export your shortlist.{!isAuthenticated && " New accounts include 50 free leads in total."}
           </motion.p>
 
           <motion.div

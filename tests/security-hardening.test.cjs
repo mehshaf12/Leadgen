@@ -84,7 +84,10 @@ function fakeScrape(remaining) {
     scrapeJob: { count: async () => 0, create: async ({data}) => { created.push(data); return {...data,id:'test-job'}; } },
   };
   class SecurityRateLimitError extends Error {}
+  const searchExports = {};
+  Function('exports', ts.transpileModule(source('lib/search-client.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(searchExports);
   const modules = {
+    '@/lib/search-client': searchExports,
     'next/server': {after: callback => callback()},
     '@prisma/client': {Prisma:{TransactionIsolationLevel:{Serializable:'Serializable'}}},
     '@/lib/prisma': {prisma:{$transaction:async fn=>fn(tx)}},

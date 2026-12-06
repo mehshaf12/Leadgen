@@ -6,12 +6,14 @@ import { requireAdmin } from "@/lib/admin";
 import { isAdminEmail } from "@/lib/admin-email";
 import { prisma } from "@/lib/prisma";
 import { clearUserStatus } from "@/lib/user-status";
+import { recoverExistingScrape } from "@/lib/mock-scraper";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
 const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("disable") }),
   z.object({ action: z.literal("enable") }),
+  z.object({ action: z.literal("recover-search"), jobId: z.string().cuid(), cancel: z.boolean().optional() }),
   z.object({
     action: z.literal("update"),
     name: z.string().trim().max(80).optional(),
@@ -39,8 +41,13 @@ export async function GET(_request: NextRequest, { params }: RouteContext) {
   });
   if (!user) return fail("Account not found", 404);
 
-  const jobs = await prisma.scrapeJob.findMany({
-    where: { organizationId: user.organizationId },
+  const activeJobs = await prisma.scrapeJob.findMany({
+    where: { organizationId: user.organizationId, status: { in: ["PENDING", "RUNNING"] } },
+    orderBy: { createdAt: "desc" }, take: 8,
+    select: { id: true, keyword: true, location: true, status: true, resultCount: true, errorMessage: true, createdAt: true },
+  });
+  const recentJobs = await prisma.scrapeJob.findMany({
+    where: { organizationId: user.organizationId, id: { notIn: activeJobs.map(job => job.id) } },
     orderBy: { createdAt: "desc" },
     take: 8,
     select: {
@@ -54,6 +61,7 @@ export async function GET(_request: NextRequest, { params }: RouteContext) {
     },
   });
 
+  const jobs = [...activeJobs, ...recentJobs];
   return NextResponse.json(
     { jobs: jobs.map((job) => ({ ...job, createdAt: job.createdAt.toISOString() })) },
     { headers: { "Cache-Control": "no-store" } }
@@ -88,7 +96,16 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
     });
     if (!target) return fail("Account not found", 404);
 
-    if (input.action === "disable") {
+    if (input.action === "recover-search") {
+      const job = await prisma.scrapeJob.findFirst({ where: { id: input.jobId, organizationId: target.organizationId }, select: { id: true, status: true } });
+      if (!job) return fail("Search not found", 404);
+      if (job.status === "RUNNING" || job.status === "PENDING") {
+        const outcome = await recoverExistingScrape(job.id, target.organizationId, input.cancel === true);
+        if (outcome === "busy") return fail("A worker is still handling this search. Refresh and try again shortly.", 409);
+        if (outcome === "pending") return fail("The provider has not finished yet. Check again shortly; reserved credits remain protected.", 409);
+        if (outcome === "unconfirmed") return fail("Final search status could not be confirmed. Refresh before retrying; do not assume credits were released.", 503);
+      }
+    } else if (input.action === "disable") {
       // Never lock the admin out of their own admin area.
       if (isAdminEmail(target.email)) return fail("You can't disable the admin account.", 400);
       await prisma.user.update({ where: { id }, data: { disabledAt: new Date() } });
@@ -103,22 +120,22 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
         if (input.name !== undefined) {
           await tx.user.update({ where: { id }, data: { name: input.name || null } });
         }
-  
+
         const orgData: { plan?: string; leadLimit?: number; leadsGenerated?: number } = {};
         if (input.plan !== undefined) orgData.plan = input.plan.toUpperCase();
         if (input.leadLimit !== undefined) orgData.leadLimit = input.leadLimit;
         if (input.resetLeads) orgData.leadsGenerated = 0;
-  
+
         if (Object.keys(orgData).length > 0) {
           await tx.organization.update({ where: { id: target.organizationId }, data: orgData });
         }
         return true;
       }, {isolationLevel: "Serializable"});
-      if (!applied) return fail("Wait for active searches to finish before changing quota.", 409);
+      if (!applied) return fail("Resolve active searches below before changing quota.", 409);
     }
 
     // Make a change like "disabled" apply immediately instead of after the 30 second cache.
-    clearUserStatus(id);
+    if (input.action !== "recover-search") clearUserStatus(id);
 
     console.info("[admin] account updated", input.action);
 

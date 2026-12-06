@@ -22,7 +22,7 @@ interface UseBusinessesResult {
 export function useBusinesses(refreshToken: number): UseBusinessesResult {
   const [data, setData] = useState<BusinessDTO[]>([]);
   const [hasMore, setHasMore] = useState(true);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [sentinel, setSentinel] = useState<HTMLDivElement | null>(null);
   const sentinelRef = useCallback((node: HTMLDivElement | null) => { setSentinel(node); }, []);
@@ -41,6 +41,7 @@ export function useBusinesses(refreshToken: number): UseBusinessesResult {
 
     const controller = new AbortController();
     controllerRef.current = controller;
+    const timeout = setTimeout(() => controller.abort(), 30_000);
 
     try {
       const params = new URLSearchParams();
@@ -56,6 +57,7 @@ export function useBusinesses(refreshToken: number): UseBusinessesResult {
 
       const json: { items: BusinessDTO[]; nextCursor: string | null } = await res.json();
       if (version !== requestVersionRef.current) return;
+      if (controller.signal.aborted) throw new Error("Loading leads timed out");
 
       setData((previous) => {
         const combined = reset ? json.items : [...previous, ...json.items];
@@ -64,10 +66,11 @@ export function useBusinesses(refreshToken: number): UseBusinessesResult {
       cursorRef.current = json.nextCursor;
       setHasMore(Boolean(json.nextCursor));
     } catch (err) {
-      if (controller.signal.aborted || version !== requestVersionRef.current) return;
+      if (version !== requestVersionRef.current) return;
       console.error("[useBusinesses] failed to load businesses:", err);
       setError("Could not load businesses. Please try again.");
     } finally {
+      clearTimeout(timeout);
       if (version === requestVersionRef.current) {
         loadingRef.current = false;
         setIsLoading(false);
@@ -101,6 +104,7 @@ export function useBusinesses(refreshToken: number): UseBusinessesResult {
     // Reconnect if switching grid/table replaces the sentinel. Do not retry
     // failed requests on every intersection/render; the user can retry instead.
     if (!sentinel || error || !hasMore || isLoading || !cursorRef.current) return;
+    if (typeof IntersectionObserver === "undefined") return;
 
     const observer = new IntersectionObserver(
       (entries) => {

@@ -10,6 +10,7 @@ import { FavoriteButton } from "@/components/ui/favorite-button";
 import { Checkbox } from "@/components/ui/checkbox";
 import type { BusinessDTO } from "@/lib/types";
 import { statusVariant } from "./business-table";
+import { LeadPhone } from "./lead-phone";
 
 interface BusinessGridProps {
   data: BusinessDTO[];
@@ -128,13 +129,18 @@ export function BusinessGrid({
                     )}
                   </div>
 
+                  <div className="min-w-0 pt-0.5">
+                    <LeadPhone phone={business.phone} interactive={!selectionMode} />
+                  </div>
                   <div className="mt-0.5 flex min-w-0 items-center gap-1.5 border-t border-border pt-1.5">
                     <span className={`flex size-6 shrink-0 items-center justify-center rounded-full ${business.website ? "bg-accent-cyan/15 text-accent-cyan" : "bg-muted text-muted-foreground/50"}`} title={business.website ? "Has website" : "No website"}>
                       <Globe className="size-3.5" />
                     </span>
-                    <span className={`flex size-6 shrink-0 items-center justify-center rounded-full ${business.email ? "bg-accent-violet/15 text-accent-violet" : "bg-muted text-muted-foreground/50"}`} title={business.email ? "Has email" : "No email"}>
-                      <Mail className="size-3.5" />
-                    </span>
+                    {business.email?.trim() && (
+                      <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent-violet/15 text-accent-violet" title="Has email">
+                        <Mail className="size-3.5" />
+                      </span>
+                    )}
                     {business.enrichedContacts.length > 0 && (
                       <span className="ml-auto flex min-w-0 items-center gap-1 text-[11px] text-muted-foreground">
                         <Check className="size-3 shrink-0 text-accent-cyan" />
@@ -149,7 +155,7 @@ export function BusinessGrid({
         </div>
       )}
 
-      {!isInitialLoad && data.length === 0 && !isLoading && (
+      {!isInitialLoad && data.length === 0 && !isLoading && !error && (
         <div className="flex h-64 flex-col items-center justify-center gap-2 px-4 text-center text-muted-foreground">
           <div className="flex size-10 items-center justify-center rounded-full bg-accent"><Search className="size-5" /></div>
           <p className="text-sm">No businesses yet.</p>
