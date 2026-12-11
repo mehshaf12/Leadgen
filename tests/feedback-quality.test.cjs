@@ -93,7 +93,7 @@ test('phone links are safe, visible, and retain original display text',()=>{
 });
 test('table shows Phone and only shows Email when at least one displayed lead has email',()=>{
   const h=harness();let columns;
-  const {BusinessTable}=load(D+'business-table.tsx',{react:h.react,'react/jsx-runtime':runtime,'lucide-react':proxyNames,'@tanstack/react-table':{useReactTable:opts=>{columns=opts.columns;return{getHeaderGroups:()=>[],getRowModel:()=>({rows:[]})};},getCoreRowModel:()=>null,flexRender:()=>null},'@/components/ui/table':proxyNames,'@/components/ui/badge':proxyNames,'@/components/ui/skeleton':proxyNames,'@/components/ui/favorite-button':proxyNames,'@/components/ui/checkbox':proxyNames,'./lead-phone':{LeadPhone:'LeadPhone'}});
+  const {BusinessTable}=load(D+'business-table.tsx',{react:h.react,'react/jsx-runtime':runtime,'lucide-react':proxyNames,'@tanstack/react-table':{useReactTable:opts=>{columns=opts.columns;return{getHeaderGroups:()=>[],getRowModel:()=>({rows:[]})};},getCoreRowModel:()=>null,flexRender:()=>null},'@/components/ui/table':proxyNames,'@/components/ui/badge':proxyNames,'@/components/ui/skeleton':proxyNames,'@/components/ui/favorite-button':proxyNames,'@/components/ui/checkbox':proxyNames,'./lead-phone':{LeadPhone:'LeadPhone'},'./lead-website':{LeadWebsite:'LeadWebsite'}});
   const props={isLoading:false,isInitialLoad:false,error:null,onRowClick(){},sentinelRef(){}};
   h.render(()=>BusinessTable({...props,data:[{id:'1',email:' '},{id:'2',email:null}]}));assert.ok(columns.some(c=>c.accessorKey==='phone'));assert.ok(!columns.some(c=>c.accessorKey==='email'));
   h.render(()=>BusinessTable({...props,data:[{id:'1',email:'a@example.com'}]}));assert.ok(columns.some(c=>c.accessorKey==='email'));assert.match(read(D+'business-grid.tsx'),/<LeadPhone phone=\{business.phone\}/);
@@ -161,4 +161,46 @@ test('invalid manual query is blocked on submit even if the handler is invoked d
 test('AI input rejects unsupported symbols on the client without contacting the parser',async()=>{
   const h=harness();let calls=0;const {AiSearchBar}=load(D+'ai-search-bar.tsx',componentModules(h,{'@/lib/search-client':{...load('lib/search-client.ts'),searchJson:async()=>{calls++;throw Error('unexpected')}}}));
   const props={onParsed(){throw Error('unexpected')}};const render=()=>h.render(()=>AiSearchBar(props));let tree=render();find(tree,n=>n.type==='Input').props.onChange({target:{value:'d??...,>> in Islamabad'}});tree=render();assert.equal(find(tree,n=>n.type==='Button'&&n.props.type==='submit').props.disabled,true);assert.match(textOf(tree),/unsupported symbols/);await find(tree,n=>n.type==='form').props.onSubmit(submitEvent);assert.equal(calls,0);h.cleanup();
+});
+
+function websiteFixture() {
+  const {safeExternalUrl}=load('lib/security/urls.ts',{}, {URL});
+  const {LeadWebsite}=load(D+'lead-website.tsx',{'react/jsx-runtime':runtime,'lucide-react':proxyNames,'@/lib/security/urls':{safeExternalUrl}}, {URL});
+  return {LeadWebsite,safeExternalUrl};
+}
+test('website availability displays explicit text and the true domain with a safe external link',()=>{
+  const {LeadWebsite}=websiteFixture();
+  for(const website of [null,'','  ']){const tree=LeadWebsite({website});assert.match(textOf(tree),/Website not listed/);assert.equal(nodes(tree,n=>n.type==='a').length,0);}
+  const tree=LeadWebsite({website:'https://example.com/contact?q=lead'});const link=find(tree,n=>n.type==='a');
+  assert.match(textOf(tree),/example\.com/);assert.equal(link.props.href,'https://example.com/contact?q=lead');assert.equal(link.props.target,'_blank');assert.match(link.props.rel,/noopener/);assert.match(link.props.rel,/noreferrer/);
+  let stopped=0;link.props.onClick({stopPropagation(){stopped++;}});link.props.onKeyDown({stopPropagation(){stopped++;}});assert.equal(stopped,2);
+});
+test('unsafe and malformed website links are never clickable or represented as confirmed absent',()=>{
+  const {LeadWebsite}=websiteFixture();
+  for(const website of ['javascript:alert(1)','data:text/html,evil','https://user:password@example.com','https://example.com\n@evil.test','not a URL']){
+    const tree=LeadWebsite({website});assert.match(textOf(tree),/Website link unavailable/);assert.equal(nodes(tree,n=>n.type==='a').length,0);
+  }
+});
+test('selection mode preserves website visibility without navigation or copy side effects',()=>{
+  const {LeadWebsite}=websiteFixture();const tree=LeadWebsite({website:'https://example.com',interactive:false});assert.match(textOf(tree),/example\.com/);assert.equal(nodes(tree,n=>n.type==='a').length,0);
+  assert.match(read(D+'business-grid.tsx'),/<LeadWebsite website=\{business.website\} interactive=\{!selectionMode\}/);
+  assert.match(read(D+'business-table.tsx'),/<LeadWebsite website=\{row.original.website\} interactive=\{!selectionMode\}/);
+  assert.match(read(D+'business-grid.tsx'),/!selectionMode && business.phone\?\.trim\(\) && <LeadCopy/);
+});
+test('copy feedback is reported only after the clipboard succeeds, and does not open the card',async()=>{
+  const h=harness();let captured,stopped=0;const timers=[];
+  const {LeadCopy}=load(D+'lead-copy.tsx',{react:h.react,'react/jsx-runtime':runtime,'lucide-react':proxyNames},{navigator:{clipboard:{writeText:async v=>{captured=v;}}},setTimeout:fn=>{timers.push(fn);return 1;},clearTimeout(){}});
+  const render=()=>h.render(()=>LeadCopy({value:'+92 300 1234567',label:'phone number'}));let tree=render();assert.equal(tree.props['data-copied'],false);
+  await tree.props.onClick({stopPropagation(){stopped++;}});tree=render();assert.equal(captured,'+92 300 1234567');assert.equal(stopped,1);assert.equal(tree.props['data-copied'],true);assert.match(textOf(tree),/phone number copied/);timers[0]();assert.equal(render().props['data-copied'],false);h.cleanup();
+});
+test('clipboard rejection is visibly reported without a false copied state',async()=>{
+  const h=harness();const {LeadCopy}=load(D+'lead-copy.tsx',{react:h.react,'react/jsx-runtime':runtime,'lucide-react':proxyNames},{navigator:{clipboard:{writeText:async()=>{throw Error('denied');}}},setTimeout:()=>1,clearTimeout(){}});
+  const render=()=>h.render(()=>LeadCopy({value:'example.com',label:'website URL'}));await render().props.onClick({stopPropagation(){}});const tree=render();assert.equal(tree.props['data-copied'],false);assert.match(textOf(tree),/Copy failed/);h.cleanup();
+});
+test('drawer preserves existing details and uses the actual safe website and dialable phone',()=>{
+  const h=harness(), {safeExternalUrl}=websiteFixture();const {dialablePhone}=load('lib/lead-presentation.ts');
+  const {BusinessDrawer}=load(D+'business-drawer.tsx',componentModules(h,{'@/lib/security/urls':{safeExternalUrl},'@/lib/lead-presentation':{dialablePhone},'@/components/ui/sheet':proxyNames,'@/components/ui/badge':proxyNames,'@/components/ui/lead-image':proxyNames,'@/components/ui/map-preview':proxyNames,'@/components/ui/favorite-button':proxyNames,'./business-table':{statusVariant:{NEW:'secondary'}},'./lead-phone':{LeadPhone:'LeadPhone'},'./lead-website':{LeadWebsite:'LeadWebsite'},'./lead-copy':{LeadCopy:'LeadCopy'}}));
+  const business={id:'1',name:'Example Cafe',category:'Cafe',city:'Islamabad',country:'Pakistan',status:'NEW',website:'https://example.com/contact',phone:'+92 300 1234567',email:'hello@example.com',rating:4.3,reviewCount:15,address:'Example street',notes:'Existing note',enrichedContacts:[{id:'c1',fullName:'Example contact',seniority:'OWNER',confidence:.8,phone:null}]};let close=false;
+  const render=(b)=>h.render(()=>BusinessDrawer({business:b,open:true,onOpenChange:v=>{close=!v;}}));let tree=render(business);const str=textOf(tree);assert.match(str,/Example Cafe/);assert.match(str,/Existing note/);assert.match(str,/Example contact/);assert.match(str,/15\s+reviews/);assert.ok(str.indexOf('Contact information')<str.indexOf('Location'));assert.ok(nodes(tree,n=>n.type==='MapPreview').length);assert.ok(nodes(tree,n=>n.type==='a'&&n.props.href==='tel:+923001234567').length);assert.ok(nodes(tree,n=>n.type==='a'&&n.props.href==='https://example.com/contact').length);assert.ok(nodes(tree,n=>n.type==='LeadWebsite'&&n.props.website===business.website).length);find(tree,n=>n.props?.['aria-label']==='Close panel').props.onClick();assert.equal(close,true);
+  tree=render({...business,phone:'bad phone',website:'javascript:alert(1)',email:null});assert.equal(nodes(tree,n=>n.type==='a'&&/^(javascript:|tel:)/.test(n.props.href)).length,0);assert.match(textOf(tree),/Email address not listed/);assert.equal(nodes(tree,n=>n.type==='LeadCopy'&&n.props.label==='website URL').length,0);
 });

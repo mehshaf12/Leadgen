@@ -7,7 +7,7 @@ import {
   getCoreRowModel,
   useReactTable,
 } from "@tanstack/react-table";
-import { AlertCircle, Check, Loader2, Minus, Search, Star, SlidersHorizontal } from "lucide-react";
+import { AlertCircle, Loader2, Search, Star, SlidersHorizontal } from "lucide-react";
 
 import {
   Table,
@@ -23,6 +23,7 @@ import { FavoriteButton } from "@/components/ui/favorite-button";
 import { Checkbox } from "@/components/ui/checkbox";
 import type { BusinessDTO } from "@/lib/types";
 import { LeadPhone } from "./lead-phone";
+import { LeadWebsite } from "./lead-website";
 
 export const statusVariant: Record<BusinessDTO["status"], "default" | "secondary" | "destructive" | "outline" | "success"> = {
   NEW: "secondary",
@@ -120,9 +121,7 @@ export function BusinessTable({
       {
         accessorKey: "website",
         header: "Website",
-        cell: ({ row }) => row.original.website
-          ? <Check className="size-4 text-accent-cyan" />
-          : <Minus className="size-4 text-muted-foreground/50" />,
+        cell: ({ row }) => <div className="min-w-[132px] max-w-[240px] whitespace-normal"><LeadWebsite website={row.original.website} interactive={!selectionMode} /></div>,
       },
       ...(showEmail ? [{
         accessorKey: "email",
@@ -171,8 +170,16 @@ export function BusinessTable({
               return (
                 <TableRow
                   key={row.id}
+                  tabIndex={0}
+                  onKeyDown={(event) => {
+                    if (event.target !== event.currentTarget) return;
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      selectionMode ? onToggleSelect?.(row.original.id) : onRowClick(row.original);
+                    }
+                  }}
                   onClick={() => selectionMode ? onToggleSelect?.(row.original.id) : onRowClick(row.original)}
-                  className={`animate-fade-in-up cursor-pointer transition-colors hover:bg-accent/60 ${isSelected ? "bg-accent-violet/10" : ""}`}
+                  className={`lead-prospect-row animate-fade-in-up cursor-pointer transition-colors hover:bg-accent/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-cyan ${isSelected ? "bg-accent-violet/10" : ""}`}
                   style={{ animationDelay: `${(index % 20) * 25}ms` }}
                 >
                   {row.getVisibleCells().map((cell) => (

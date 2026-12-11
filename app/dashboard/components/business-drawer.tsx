@@ -1,16 +1,10 @@
 "use client";
 
 import { safeExternalUrl } from "@/lib/security/urls";
-import { motion, type Variants } from "framer-motion";
-import { Mail, MapPin, Phone, Star, Tag, Check, ExternalLink, X } from "lucide-react";
-
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+import { dialablePhone } from "@/lib/lead-presentation";
+import { motion, useReducedMotion, type Variants } from "framer-motion";
+import { Mail, MapPin, Phone, Star, Check, ExternalLink, X } from "lucide-react";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { LeadImage } from "@/components/ui/lead-image";
@@ -18,6 +12,9 @@ import { MapPreview } from "@/components/ui/map-preview";
 import { FavoriteButton } from "@/components/ui/favorite-button";
 import type { BusinessDTO } from "@/lib/types";
 import { statusVariant } from "./business-table";
+import { LeadPhone } from "./lead-phone";
+import { LeadWebsite } from "./lead-website";
+import { LeadCopy } from "./lead-copy";
 
 interface BusinessDrawerProps {
   business: BusinessDTO | null;
@@ -25,223 +22,94 @@ interface BusinessDrawerProps {
   onOpenChange: (open: boolean) => void;
 }
 
-// Custom spring animation variants for the "pop-up" effect
-const popContainer: Variants = {
-  hidden: { opacity: 0 },
-  show: {
-    opacity: 1,
-    transition: { staggerChildren: 0.08, delayChildren: 0.05 },
-  },
+const containerVariants: Variants = {
+  hidden: {},
+  show: { transition: { staggerChildren: 0.065, delayChildren: 0.025 } },
 };
-
 const popItem: Variants = {
-  hidden: { opacity: 0, scale: 0.94, y: 20 },
-  show: { 
-    opacity: 1, 
-    scale: 1, 
-    y: 0,
-    transition: { type: "spring", damping: 22, stiffness: 350 } 
-  },
+  hidden: { opacity: 0, scale: 0.97, y: 24 },
+  show: { opacity: 1, scale: 1, y: 0, transition: { type: "spring", damping: 24, stiffness: 310 } },
 };
 
-function DetailRow({
-  icon: Icon,
-  label,
-  children,
-}: {
-  icon: React.ComponentType<{ className?: string }>;
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="flex items-start gap-4 py-3 border-b border-white/5 last:border-0">
-      <div className="mt-1 flex size-8 items-center justify-center rounded-lg bg-white/5 border border-white/5 shadow-inner shrink-0">
-        <Icon className="size-4 text-white/70" />
-      </div>
-      <div className="flex-1">
-        <p className="text-xs font-medium text-[#C7CDD3]/75 mb-0.5">{label}</p>
-        <div className="text-sm font-medium text-white">{children}</div>
-      </div>
-    </div>
-  );
-}
-
-export function BusinessDrawer({
-  business,
-  open,
-  onOpenChange,
-}: BusinessDrawerProps) {
+export function BusinessDrawer({ business, open, onOpenChange }: BusinessDrawerProps) {
+  const reduced = useReducedMotion();
+  const itemVariants = reduced ? undefined : popItem;
+  const phone = business?.phone?.trim();
+  const tel = dialablePhone(phone);
+  const website = safeExternalUrl(business?.website);
+  const email = business?.email?.trim();
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent 
-        side="right" 
-        // FIXED COLOR: Deepened to #040812 to perfectly match the dark dashboard backdrop
-        className="w-full overflow-y-auto sm:max-w-lg bg-[#040812]/95 backdrop-blur-3xl border-l border-white/5 shadow-[-20px_0_60px_rgba(0,0,0,0.8)] p-0 [&>button]:hidden"
-      >
+      <SheetContent side="right" className="lead-profile-sheet w-full overflow-hidden bg-[#080e19] border-l border-white/10 p-0 shadow-[-20px_0_60px_rgba(0,0,0,.65)] sm:max-w-lg [&>button]:hidden">
         {business && (
-          <motion.div
-            variants={popContainer}
-            initial="hidden"
-            animate="show"
-            className="pb-10"
-          >
-            <motion.div
-              variants={popItem}
-              className="relative"
-            >
-              <div className="h-40 w-full overflow-hidden bg-black/60 sm:h-56">
-                <button
-                  onClick={() => onOpenChange(false)}
-                  className="absolute left-6 top-6 z-50 flex size-10 items-center justify-center rounded-full bg-black/40 border border-white/20 text-white backdrop-blur-md transition-all hover:bg-white/20 hover:scale-105 shadow-lg"
-                  aria-label="Close panel"
-                >
-                  <X className="size-5" />
-                </button>
-
-                <LeadImage
-                  src={business.image}
-                  alt={business.name}
-                  category={business.category}
-                  className="h-full w-full object-cover"
-                  iconClassName="size-12 text-white/50"
-                />
-                <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-[#040812] to-transparent" />
+          <div className="flex h-full min-h-0 flex-col">
+            <div className="lead-profile-topbar flex shrink-0 items-center justify-between gap-3 border-b border-white/10 px-4 py-3 sm:px-6">
+              <span className="text-sm font-medium text-foreground">Lead details</span>
+              <div className="flex items-center gap-2">
+                <FavoriteButton key={business.id} businessId={business.id} initialFavorited={business.isFavorited} size="md" className="border border-white/15 bg-white/5" />
+                <button type="button" onClick={() => onOpenChange(false)} className="lead-profile-close flex size-10 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-cyan" aria-label="Close panel"><X className="size-5" /></button>
               </div>
-            </motion.div>
-
-            <div className="relative z-10 -mt-7 px-4 sm:-mt-10 sm:px-8">
-            <SheetHeader className="mb-6 text-left flex flex-row items-end justify-between gap-4">
-  <motion.div variants={popItem} className="flex-1">
-    <SheetTitle className="font-[var(--font-luxury)] text-xl font-bold sm:text-3xl text-white drop-shadow-md">
-      {business.name}
-    </SheetTitle>
-    
-    <div className="flex items-center gap-2 mt-2">
-      <Badge variant="outline" className="border-white/20 bg-white/5 text-[#C7CDD3] font-medium tracking-wide">
-        <Tag className="size-3 mr-1.5" />
-        {business.category}
-      </Badge>
-      <SheetDescription className="text-sm text-[#C7CDD3]/80 m-0">
-        {business.city}{business.state ? `, ${business.state}` : ""}
-      </SheetDescription>
-    </div>
-    
-  </motion.div>
-
-  <motion.div variants={popItem} className="shrink-0 mb-1">
-    <FavoriteButton
-      businessId={business.id}
-      initialFavorited={business.isFavorited}
-      size="md"
-      className="bg-white/10 border border-white/20 hover:bg-white/20 shadow-lg backdrop-blur-md"
-    />
-  </motion.div>
-</SheetHeader>
-
-              {(business.phone || business.email || business.website) && (
-                <motion.div
-                  variants={popItem}
-                  className="flex flex-wrap gap-3 mb-8"
-                >
-                  {business.phone && (
-                    <Button asChild size="sm" className="gap-2 bg-white text-[#040812] hover:bg-[#C7CDD3] rounded-lg font-bold shadow-[0_0_20px_rgba(255,255,255,0.1)] transition-all">
-                      <a href={`tel:${business.phone}`}>
-                        <Phone className="size-3.5" />
-                        Call Target
-                      </a>
-                    </Button>
-                  )}
-                  {business.email && (
-                    <Button
-                      asChild
-                      size="sm"
-                      variant={business.phone ? "outline" : "default"}
-                      className="gap-2 border-white/20 bg-white/5 text-white hover:bg-white/10 rounded-lg font-bold"
-                    >
-                      <a href={`mailto:${business.email}`}>
-                        <Mail className="size-3.5" />
-                        Email
-                      </a>
-                    </Button>
-                  )}
-                  {safeExternalUrl(business.website) && (
-                    <Button asChild size="sm" variant="ghost" className="gap-2 text-[#C7CDD3] hover:text-white hover:bg-white/5 rounded-lg font-bold">
-                      <a href={safeExternalUrl(business.website) ?? "#"} target="_blank" rel="noopener noreferrer">
-                        <ExternalLink className="size-3.5" />
-                        Website
-                      </a>
-                    </Button>
-                  )}
-                </motion.div>
-              )}
-
-              <div className="flex flex-col gap-8">
-                {/* Business Details Module */}
-                <motion.section variants={popItem} className="flex flex-col rounded-2xl border border-white/10 bg-white/[0.02] p-5 shadow-inner">
-                  <h3 className="mb-4 text-sm font-semibold text-[#C7CDD3]/90 flex items-center gap-2">
-                    Business details
-                  </h3>
-
-                  <DetailRow icon={MapPin} label="Address">
-                    <span className="opacity-90">{business.address}</span>
-                    <div className="mt-3 rounded-xl overflow-hidden border border-white/10 shadow-lg">
-                      <MapPreview
-                        latitude={business.latitude}
-                        longitude={business.longitude}
-                        address={`${business.address}, ${business.city}`}
-                      />
-                    </div>
-                  </DetailRow>
-                  
-                  <DetailRow icon={Phone} label="Primary Phone">
-                    <span className="opacity-90 tracking-wide">{business.phone?.trim() || "Phone number not listed"}</span>
-                  </DetailRow>
-                  
-                  <DetailRow icon={Mail} label="Corporate Email">
-                    <span className="opacity-90">{business.email ?? "—"}</span>
-                  </DetailRow>
-                  
-                  <DetailRow icon={Star} label="Reputation Score">
-                    {business.rating ? (
-                      <span className="flex items-center gap-2">
-                        <span className="tabular-nums font-bold text-lg text-white">{business.rating.toFixed(1)}</span>
-                        <Star className="size-4 fill-current text-yellow-500/80" />
-                        <span className="text-xs text-[#C7CDD3]/50 font-normal">({business.reviewCount} verified reviews)</span>
-                      </span>
-                    ) : (
-                      <span className="opacity-50">—</span>
-                    )}
-                  </DetailRow>
-
-                  <div className="mt-4 flex items-center justify-between pt-4 border-t border-white/5">
-                    <div className="flex items-center gap-2">
-                      <Badge variant={statusVariant[business.status]} className="bg-white/10 text-white border-white/5 font-bold tracking-widest text-[9px] uppercase">
-                        {business.status}
-                      </Badge>
-                    </div>
-            
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+              <motion.div key={business.id} variants={reduced ? undefined : containerVariants} initial={reduced ? false : "hidden"} animate="show" className="flex min-w-0 flex-col gap-5 px-4 pb-10 pt-4 sm:px-6 sm:pt-6">
+                <motion.section variants={itemVariants} className="lead-profile-identity relative isolate overflow-hidden rounded-2xl border border-white/10 bg-[#112030]">
+                  <div className="relative h-36 overflow-hidden sm:h-44">
+                    <LeadImage src={business.image} alt={business.name} category={business.category} className="lead-profile-photo h-full w-full object-cover" iconClassName="size-12 text-white/60" />
+                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#112030] via-[#112030]/20 to-transparent" />
                   </div>
+                  <SheetHeader className="relative -mt-4 min-w-0 space-y-2 px-5 pb-5 text-left">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="min-w-0 break-words text-xs text-muted-foreground">{business.category}</span>
+                      <Badge variant={statusVariant[business.status]}>{business.status}</Badge>
+                    </div>
+                    <SheetTitle className="break-words font-display text-2xl font-semibold leading-tight text-white sm:text-3xl">{business.name}</SheetTitle>
+                    <SheetDescription className="flex min-w-0 items-center gap-1.5 break-words text-sm text-muted-foreground"><MapPin className="size-4 shrink-0" />{business.city}{business.state ? `, ${business.state}` : ""}{business.country ? ` · ${business.country}` : ""}</SheetDescription>
+                    {business.rating ? <div className="flex flex-wrap items-center gap-2 text-sm"><Star className="size-4 fill-current text-accent-violet" /><span className="font-semibold tabular-nums">{business.rating.toFixed(1)}</span><span className="text-xs text-muted-foreground">{business.reviewCount} reviews</span></div> : <p className="text-xs text-muted-foreground">Rating not listed</p>}
+                  </SheetHeader>
                 </motion.section>
-
+                <motion.section variants={itemVariants} className="lead-profile-module min-w-0 rounded-2xl border border-white/10 bg-[#101b2a] p-4 sm:p-5">
+                  <h3 className="mb-4 font-display text-base font-semibold text-white">Contact information</h3>
+                  <div className="lead-profile-contact flex min-w-0 items-center gap-2 rounded-xl border border-accent-cyan/20 bg-accent-cyan/5 p-3">
+                    <div className="min-w-0 flex-1"><p className="mb-1 text-xs text-muted-foreground">Phone number</p><div className="lead-profile-value"><LeadPhone phone={business.phone} /></div></div>
+                    {phone && <LeadCopy key={`${business.id}-phone`} value={phone} label="phone number" />}
+                  </div>
+                  <div className="lead-profile-contact mt-2 flex min-w-0 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.025] p-3">
+                    <div className="min-w-0 flex-1"><p className="mb-1 text-xs text-muted-foreground">Website</p><div className="lead-profile-value"><LeadWebsite website={business.website} /></div></div>
+                    {website && <LeadCopy key={`${business.id}-website`} value={website} label="website URL" />}
+                  </div>
+                  <div className="lead-profile-contact mt-2 flex min-w-0 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.025] p-3">
+                    <div className="min-w-0 flex-1"><p className="mb-1 text-xs text-muted-foreground">Email address</p><div className="flex min-w-0 items-center gap-2 text-sm"><Mail className="size-3.5 shrink-0 text-muted-foreground" />{email ? <a href={`mailto:${email}`} className="min-w-0 break-all text-accent-cyan hover:underline">{email}</a> : <span className="text-muted-foreground">Email address not listed</span>}</div></div>
+                    {email && <LeadCopy key={`${business.id}-email`} value={email} label="email address" />}
+                  </div>
+                  {(tel || website) && <div className="mt-4 flex flex-wrap gap-2">
+                    {tel && <Button asChild className="lead-primary-action min-w-0 flex-1 rounded-xl bg-accent-cyan text-[#081725] hover:bg-accent-cyan/90"><a href={tel}><Phone />Call business</a></Button>}
+                    {website && <Button asChild variant="outline" className="lead-secondary-action min-w-0 flex-1 rounded-xl border-white/15 bg-white/5 text-white hover:bg-white/10"><a href={website} target="_blank" rel="noopener noreferrer"><ExternalLink />Visit website</a></Button>}
+                  </div>}
+                </motion.section>
+                <motion.section variants={itemVariants} className="lead-profile-module min-w-0 rounded-2xl border border-white/10 bg-[#101b2a] p-4 sm:p-5">
+                  <h3 className="mb-3 font-display text-base font-semibold text-white">Location</h3>
+                  <div className="flex min-w-0 items-center gap-2"><MapPin className="size-4 shrink-0 text-accent-cyan" /><p className="min-w-0 flex-1 break-words text-sm text-foreground">{business.address?.trim() || "Address not listed"}</p>{business.address?.trim() && <LeadCopy key={`${business.id}-address`} value={business.address} label="address" />}</div>
+                  <MapPreview latitude={business.latitude} longitude={business.longitude} address={`${business.address}, ${business.city}`} />
+                </motion.section>
                 {/* Enriched Contacts Module */}
-                <motion.section variants={popItem} className="flex flex-col gap-4">
+                <motion.section variants={itemVariants} className="flex flex-col gap-4">
                   <div className="flex items-center justify-between">
                     <h3 className="text-sm font-semibold text-[#C7CDD3]/90 flex items-center gap-2">
                       Contacts ({business.enrichedContacts.length})
                     </h3>
                   </div>
-                  
+
                   {business.enrichedContacts.length === 0 && (
                     <div className="rounded-xl border border-dashed border-white/10 p-6 text-center text-[#C7CDD3]/50">
                       <p className="text-sm font-medium">No contacts available.</p>
                     </div>
                   )}
-                  
+
                   <div className="flex flex-col gap-3">
                     {business.enrichedContacts.map((contact) => (
                       <div
                         key={contact.id}
-                        className="group relative flex flex-col gap-3 rounded-xl border border-white/10 bg-gradient-to-br from-white/5 to-transparent p-5 transition-all hover:border-white/30 hover:bg-white/10"
+                        className="lead-enriched-card group relative min-w-0 flex flex-col gap-3 rounded-xl border border-white/10 bg-gradient-to-br from-white/5 to-transparent p-5 transition-all hover:border-white/30 hover:bg-white/10"
                       >
                         <div className="flex items-start justify-between">
                           <div>
@@ -249,7 +117,7 @@ export function BusinessDrawer({
                               {contact.fullName}
                             </span>
                             <p className="text-xs font-medium text-[#C7CDD3]/70 mt-0.5 tracking-wide">
-                              {contact.jobTitle ?? "Title Unknown"}
+                              {contact.jobTitle ?? "Title not listed"}
                             </p>
                           </div>
                           <Badge variant="outline" className="border-white/20 bg-white/5 text-white/80 text-[10px] uppercase tracking-wider font-bold">
@@ -263,11 +131,11 @@ export function BusinessDrawer({
                               <Mail className="size-3 text-white/50" />
                             </div>
                             {contact.email ? (
-                              <a href={`mailto:${contact.email}`} className="hover:text-white transition-colors truncate">
+                              <a href={`mailto:${contact.email}`} className="min-w-0 break-all hover:text-white transition-colors">
                                 {contact.email}
                               </a>
                             ) : (
-                              <span className="opacity-30">—</span>
+                              <span className="min-w-0 break-all opacity-60">Not listed</span>
                             )}
                             {contact.emailVerified && (
                               <div className="ml-auto flex items-center gap-1 text-[10px] font-bold uppercase tracking-widest text-emerald-400 bg-emerald-400/10 px-2 py-0.5 rounded-full border border-emerald-400/20">
@@ -279,12 +147,12 @@ export function BusinessDrawer({
                             <div className="flex size-6 items-center justify-center rounded bg-white/5 border border-white/5">
                               <Phone className="size-3 text-white/50" />
                             </div>
-                            {contact.phone ? (
-                              <a href={`tel:${contact.phone}`} className="hover:text-white transition-colors tracking-wide">
+                            {dialablePhone(contact.phone) ? (
+                              <a href={dialablePhone(contact.phone) ?? undefined} className="min-w-0 break-all hover:text-white transition-colors tracking-wide">
                                 {contact.phone}
                               </a>
                             ) : (
-                              <span className="opacity-30">—</span>
+                              <span className="min-w-0 break-all opacity-60">{contact.phone?.trim() || "Phone number not listed"}</span>
                             )}
                           </div>
                         </div>
@@ -299,9 +167,10 @@ export function BusinessDrawer({
                           <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/5 border border-white/5">
                             <motion.div
                               className="h-full rounded-full bg-gradient-to-r from-blue-500 to-cyan-400 shadow-[0_0_10px_rgba(34,211,238,0.5)]"
-                              initial={{ width: 0 }}
-                              animate={{ width: `${contact.confidence * 100}%` }}
-                              transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
+                              initial={reduced ? false : { scaleX: 0 }}
+                              animate={{ scaleX: 1 }}
+                              style={{ width: `${Math.max(0, Math.min(100, contact.confidence * 100))}%`, transformOrigin: "left" }}
+                              transition={{ duration: reduced ? 0 : 0.65, ease: [0.16, 1, 0.3, 1] }}
                             />
                           </div>
                         </div>
@@ -311,7 +180,7 @@ export function BusinessDrawer({
                 </motion.section>
 
                 {business.notes && (
-                  <motion.section variants={popItem} className="rounded-xl border border-white/10 bg-white/[0.02] p-5">
+                  <motion.section variants={itemVariants} className="rounded-xl border border-white/10 bg-white/[0.02] p-5">
                     <h3 className="mb-2 text-sm font-semibold text-[#C7CDD3]/90 flex items-center gap-2">
                       Notes
                     </h3>
@@ -320,9 +189,10 @@ export function BusinessDrawer({
                     </p>
                   </motion.section>
                 )}
-              </div>
+
+              </motion.div>
             </div>
-          </motion.div>
+          </div>
         )}
       </SheetContent>
     </Sheet>
