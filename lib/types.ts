@@ -82,6 +82,7 @@ export interface StatsResponse {
   totalLeads: number;
   withWebsite: number;
   withEmail: number;
+  withPhone: number;
   avgRating: number;
   recentJobs: RecentJobDTO[];
 }

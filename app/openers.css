@@ -1,0 +1,62 @@
+.opener{
+  --sheet:#081427;--line:#B5D4FF43;--hint:#B4C9E3;
+  width:100%;min-width:0;max-width:100%;container-type:inline-size;
+  color:var(--cream);font:500 14px/1.48 var(--grotesk);
+  border:1px solid #58D4FF55;background:#173C61;border-radius:13px;overflow:hidden;
+  scroll-margin-block:12px;overflow-wrap:anywhere
+}
+.opener button{cursor:pointer;min-height:44px;line-height:1.25;font-size:14px;font-weight:600}
+.opener button:disabled{cursor:default;opacity:.65}
+.opener :is(button,input,textarea,select):focus-visible{outline:2px solid var(--sky);outline-offset:-2px}
+.opener .opener-toggle{display:flex;align-items:center;width:100%;gap:10px;padding:14px 16px;min-height:54px;color:var(--mint);font-size:16px;letter-spacing:-.025em}
+.opener-toggle svg{flex:none}
+.opener-toggle small{color:var(--hint);font-size:11px;letter-spacing:0}
+.opener-toggle span:last-child{font:400 22px/1 var(--grotesk);margin-left:auto}
+.opener .opener-toggle:hover,.opener[data-open=true] .opener-toggle{background:#B5D4FF0d}
+.opener-content{display:grid;gap:14px;grid-template-columns:minmax(0,1fr);border-top:1px solid var(--line);padding:14px 16px;background:#0B182A}
+.opener .opener-to{display:flex;justify-content:space-between;flex-wrap:wrap;align-items:center;gap:3px 8px;font-size:13px;color:var(--hint)}
+.opener-to strong{color:var(--cream)}
+.opener-to button,.opener-undo{color:var(--mint);text-decoration:underline;text-underline-offset:4px}
+.opener fieldset{border:0;padding:0;margin:0;min-inline-size:0}
+.opener label,.opener legend{display:block;min-width:0;font-size:13px;font-weight:600;color:var(--hint)}
+.opener label span{font-weight:400;color:#A7BDD4;margin-left:5px}
+.opener-channels{margin:6px 0 14px;display:grid;grid-template-columns:1.35fr 1fr 1fr;padding:3px;border-radius:10px;background:#091523}
+.opener-channels button{color:var(--sky);border-radius:7px}
+.opener-channels button[aria-pressed=true]{background:var(--mint);color:var(--ink)}
+.opener-selects{display:grid;grid-template-columns:1fr 1.15fr;gap:10px;margin-bottom:14px}
+.opener :is(input,select,textarea){box-sizing:border-box;width:100%;min-width:0;margin-top:6px;display:block;padding:10px 11px;background:var(--sheet);color:var(--cream);font:400 16px/1.48 var(--grotesk);border:1px solid var(--line);border-radius:7px;min-height:46px;color-scheme:dark}
+.opener input::placeholder{color:#93ABC8;font-size:14px}
+.opener-settings p,.opener-source,.opener .opener-hint{font-size:12px;font-weight:400;color:var(--hint);margin-top:6px}
+.opener .opener-letter{padding:13px;background:#F1F6FF;color:var(--ink);border-radius:9px;border-left:4px solid var(--coral)}
+.opener .opener-meta,.opener .opener-source{font-size:12px;line-height:1.45;color:#33547A}
+.opener .opener-letter textarea{background:transparent;color:var(--ink);margin:9px 0;padding:8px 2px;border:0;border-block:1px solid #070E1C29;border-radius:0;resize:vertical;font:400 16px/1.55 var(--font-inter,"Segoe UI",sans-serif);color-scheme:light;max-height:46dvh;field-sizing:content;min-height:112px}
+.opener .opener-letter textarea:focus-visible{outline:2px solid #325984;outline-offset:2px}
+.opener-actions{display:flex;flex-wrap:wrap;gap:8px}
+.opener-actions button{flex:1 1 auto;padding:12px 10px;border-radius:7px;border:1px solid var(--line)}
+.opener .opener-primary{background:var(--coral);color:var(--ink)}
+.opener .opener-primary:hover{background:var(--cream)}
+.opener-again,.opener-wait span{color:var(--mint)}
+.opener-wait{display:flex;align-items:center;justify-content:space-between;gap:5px}
+.opener .opener-hint{margin:0;text-align:center}
+.opener .opener-error{color:#ffbcb5}
+.opener-inline{margin-top:10px}
+.opener-inline .opener-toggle{font-size:14px;padding:8px 10px;min-height:44px}
+@container (max-width:320px){
+  .opener-content{padding:10px;gap:10px}
+  .opener-toggle small{display:none}
+  .opener button{font-size:13px}
+  .opener .opener-letter{padding:10px}
+  .opener-selects{grid-template-columns:1fr}
+  .opener .opener-channels button{font-size:12px}
+}
+@container (max-width:217px){
+  .opener-channels{grid-template-columns:1fr}
+  .opener .opener-toggle svg{display:none}
+}
+@media(prefers-reduced-motion:no-preference){
+  .opener-content,.opener-letter{animation:coast-fade-up .22s var(--ease-out) backwards}
+  .opener-channels button,.opener-primary{transition:background .18s,color .18s}
+  .opener-wait{background:linear-gradient(112deg,#173C61 20%,#29507B 45%,#173C61 70%);background-size:240% 100%;animation:writing 1.45s linear infinite}
+}
+@keyframes writing{to{background-position:-240% 0}}
+

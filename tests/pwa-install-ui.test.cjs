@@ -22,7 +22,7 @@ function guideHarness({ ua = '', maxTouchPoints = 0, installed = false, prompt =
     './pwa-runtime': { usePwaInstall: () => ({ installed, prompt }), requestPwaInstall: async () => { calls++; return result; } },
     './install-guide.module.css': { default: new Proxy({}, { get: (_, name) => String(name) }) },
   };
-  const compiled = ts.transpileModule(guideSource, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
+  const compiled = ts.transpileModule(guideSource, { compilerOptions: { module: ts.ModuleKind.CommonJS, esModuleInterop: false, jsx: ts.JsxEmit.ReactJSX } }).outputText;
   vm.runInNewContext(compiled, { exports, require: id => { assert.ok(id in modules, id); return modules[id]; }, navigator: { userAgent: ua, maxTouchPoints } });
   return { render() { cursor = 0; return exports.InstallGuide(); }, calls: () => calls };
 }

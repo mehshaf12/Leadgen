@@ -222,7 +222,7 @@ export function NewScrapeForm({ onComplete, prefill, draft, onStatusChange, disa
       <div className="grid grid-cols-2 items-end gap-2 sm:flex sm:flex-wrap sm:gap-3">
         <div className="flex min-w-0 flex-col gap-1.5">
           <Label htmlFor="location" className="text-xs text-muted-foreground">
-            Location
+            City or area
           </Label>
           <div className="relative">
             <MapPin className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -241,7 +241,7 @@ export function NewScrapeForm({ onComplete, prefill, draft, onStatusChange, disa
 
         <div className="flex min-w-0 flex-col gap-1.5">
           <Label htmlFor="keyword" className="text-xs text-muted-foreground">
-            Keyword / niche
+            Business type
           </Label>
           <div className="relative">
             <Tag className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -258,13 +258,13 @@ export function NewScrapeForm({ onComplete, prefill, draft, onStatusChange, disa
           </div>
         </div>
 
-        <motion.div whileHover={reduceMotion || cannotSubmit ? undefined : { y: -2, boxShadow: "0 9px 28px rgba(139,92,246,.22)" }} whileTap={reduceMotion || cannotSubmit ? undefined : { scale: .96 }} transition={{ type: "spring", stiffness: 440, damping: 26 }} className="col-span-2 rounded-lg sm:col-span-1">
+        <motion.div whileHover={reduceMotion || cannotSubmit ? undefined : { y: -2, boxShadow: "0 9px 28px rgba(181,212,255,.22)" }} whileTap={reduceMotion || cannotSubmit ? undefined : { scale: .96 }} transition={{ type: "spring", stiffness: 440, damping: 26 }} className="col-span-2 rounded-lg sm:col-span-1">
         <Button type="submit" disabled={cannotSubmit} aria-describedby={validation ? "manual-search-hint" : undefined} className="h-10 w-full gap-1.5 sm:w-auto">
           <Sparkles className="size-4" />
           {phase === "submitting" && "Starting…"}
-          {phase === "running" && "Scraping…"}
+          {phase === "running" && "Finding leads…"}
           {(phase === "idle" || phase === "completed" || phase === "failed") &&
-            "Run scrape"}
+            "Find leads"}
         </Button>
         </motion.div>
 

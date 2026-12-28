@@ -55,7 +55,7 @@ export function FilterSidebar({ filters, onChange, categories, locations, mobile
       initial="hidden"
       animate="show"
       variants={staggerContainer}
-      className={`relative flex min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain px-4 py-4 [scrollbar-color:rgba(132,111,185,0.25)_transparent] [scrollbar-width:thin] ${
+      className={`relative flex min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain px-4 py-4 [scrollbar-color:rgba(107,148,193,0.25)_transparent] [scrollbar-width:thin] ${
         mobile
           ? "h-full w-full bg-background"
           : "h-full w-64 shrink-0 bg-background/30 py-6"
@@ -113,7 +113,7 @@ export function FilterSidebar({ filters, onChange, categories, locations, mobile
             id={mobile ? "lead-location-mobile" : "lead-location-desktop"}
             value={filters.city ?? ""}
             onChange={(event) => onChange({ ...filters, city: event.target.value })}
-            className="h-10 w-full rounded-lg border border-white/10 bg-[#11111d] px-3 text-xs text-foreground outline-none transition-colors focus:border-accent-violet focus:ring-1 focus:ring-accent-violet"
+            className="h-10 w-full rounded-lg border border-white/10 bg-[#070E1C] px-3 text-xs text-foreground outline-none transition-colors focus:border-accent-violet focus:ring-1 focus:ring-accent-violet"
           >
             <option value="">All locations</option>
             {locations.map((city) => <option key={city} value={city}>{city}</option>)}

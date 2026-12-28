@@ -593,9 +593,9 @@ function DesktopUseCases() {
     >
       {USE_CASES.map((item, i) => <span key={item.id} data-use-case-anchor={`use-case-${item.id}`} aria-hidden="true" className="pointer-events-none absolute left-0 h-px w-px" style={{ top: `${sceneTravel * (i + .5)}svh` }} />)}
       <div ref={stageRef} className="usecase-pinned-stage sticky top-0 flex h-[100svh] flex-col pt-[clamp(76px,10vh,96px)] pb-4">
-        <div className="usecase-pinned-label mb-4 shrink-0 flex items-center justify-between border-b border-[#91e9ff]/20 pb-3 text-xs font-medium text-[#B2C9D8]">
-          <span className="flex items-center gap-3"><span className="h-px w-8 bg-[#91e9ff]" /> Use cases</span>
-          <span className="tabular-nums text-[#91e9ff]">0{active + 1} / 0{count}</span>
+        <div className="usecase-pinned-label mb-4 shrink-0 flex items-center justify-between border-b border-[#90E6FF]/20 pb-3 text-xs font-medium text-[#ACBDD3]">
+          <span className="flex items-center gap-3"><span className="h-px w-8 bg-[#90E6FF]" /> Use cases</span>
+          <span className="tabular-nums text-[#90E6FF]">0{active + 1} / 0{count}</span>
         </div>
         <motion.div initial={false} animate={stageVisible || reduced ? { opacity: 1, y: 0 } : { opacity: .72, y: 16 }} transition={{ duration: reduced ? 0 : .55, ease: [0.16, 1, 0.3, 1] }} className="usecase-pinned-layout grid min-h-0 flex-1 w-full grid-cols-[minmax(125px,175px)_minmax(0,1fr)] content-center items-center gap-5 xl:grid-cols-[220px_minmax(0,1fr)] xl:gap-10">
           {/* Rail */}
@@ -607,7 +607,7 @@ function DesktopUseCases() {
             <motion.div
               aria-hidden
               style={{ scaleY: railScale }}
-              className="absolute bottom-2 left-[6px] top-2 w-[2px] origin-top bg-gradient-to-b from-[#a0efff] via-[#4dd6ff] to-[#829aff] shadow-[0_0_15px_#49caff]"
+              className="absolute bottom-2 left-[6px] top-2 w-[2px] origin-top bg-gradient-to-b from-[#58D4FF] via-[#90E6FF] to-[#58D4FF] shadow-[0_0_15px_#90E6FF]"
             />
             {USE_CASES.map((useCase, i) => (
               <li key={useCase.id} className="relative flex items-center gap-4">
@@ -615,7 +615,7 @@ function DesktopUseCases() {
                   aria-hidden
                   className={`relative z-10 size-3.5 shrink-0 rounded-full border-2 transition-colors duration-300 ${
                     i <= active
-                      ? "border-accent-violet bg-accent-violet shadow-[0_0_16px_#49caff]"
+                      ? "border-accent-violet bg-accent-violet shadow-[0_0_16px_#90E6FF]"
                       : "border-muted-foreground/50 bg-background"
                   }`}
                 />
@@ -655,7 +655,7 @@ function DesktopUseCases() {
                   className="pointer-events-none absolute -inset-x-10 -inset-y-14 -z-10"
                   style={{
                     background:
-                      "radial-gradient(ellipse 72% 62% at 50% 50%, rgba(2,2,7,0.82) 0%, rgba(2,2,7,0.58) 48%, transparent 78%)",
+                      "radial-gradient(ellipse 72% 62% at 50% 50%, rgba(4,9,22,0.82) 0%, rgba(4,9,22,0.58) 48%, transparent 78%)",
                   }}
                 />
 
@@ -718,7 +718,7 @@ function StackedUseCases() {
   const native = useSyncExternalStore(subscribeNativeScene, getNativeScene, getServerNativeScene);
   return (
     <div className="usecase-cinema-stack mx-auto max-w-2xl flex-col gap-4 px-3 pb-8 pt-4 sm:gap-8 sm:px-6 sm:pb-12 sm:pt-6">
-      <div className="flex items-center gap-2 border-b border-[#91e9ff]/20 pb-2 text-xs font-medium text-[#B2C9D8]"><span className="h-px w-6 bg-[#91e9ff]" /> Use cases</div>
+      <div className="flex items-center gap-2 border-b border-[#90E6FF]/20 pb-2 text-xs font-medium text-[#ACBDD3]"><span className="h-px w-6 bg-[#90E6FF]" /> Use cases</div>
       {USE_CASES.map((useCase, index) => (
         <motion.article key={useCase.id} id={`use-case-${useCase.id}`} data-use-case-anchor={`use-case-${useCase.id}`} initial={reduced ? false : { opacity: .65, y: 26, scale: .97 }} whileInView={{ opacity: 1, y: 0, scale: 1 }} viewport={{ once: true, amount: .12 }} transition={{ duration: reduced ? 0 : .65, ease: [0.16, 1, 0.3, 1] }} className="usecase-cinema-card relative scroll-mt-24 min-w-0 rounded-2xl border border-border/70 bg-card/35 p-3 sm:p-4">
           <div className="mb-2 flex items-center gap-2 text-xs font-medium text-accent-violet sm:mb-4">

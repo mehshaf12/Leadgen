@@ -1,83 +1,70 @@
 "use client";
 
-import { useState } from "react";
-import { motion } from "framer-motion";
+import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Star } from "lucide-react";
-
 import { cn } from "@/lib/utils";
+import { createFavoriteStore } from "@/lib/favorite-store";
+
+const Favorites = createContext<ReturnType<typeof createFavoriteStore> | null>(null);
+
+async function writeFavorite(businessId: string, favorited: boolean) {
+  const res = await fetch("/api/favorites", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ businessId, favorited })
+  });
+  if (!res.ok) throw new Error(res.status === 429 ? "rate-limit" : "favorite");
+  const data: { favorited: boolean } = await res.json();
+  return data.favorited;
+}
+
+export function FavoriteProvider({ children }: { children: ReactNode }) {
+  const [error, setError] = useState<{ text: string } | null>(null);
+  const [store] = useState(() => createFavoriteStore(writeFavorite, text => setError({ text })));
+  useEffect(() => {
+    if (!error) return;
+    const timer = setTimeout(() => setError(null), 5000);
+    return () => clearTimeout(timer);
+  }, [error]);
+  return <Favorites.Provider value={store}>
+    {children}
+    {error && <div className="favorite-error" role="alert">{error.text}</div>}
+  </Favorites.Provider>;
+}
+
+export function useFavoriteStore() {
+  const store = useContext(Favorites);
+  if (!store) throw new Error("A dashboard favorite requires FavoriteProvider");
+  return store;
+}
 
 interface FavoriteButtonProps {
   businessId: string;
   initialFavorited: boolean;
   size?: "sm" | "md";
   className?: string;
-  onFavoriteChange?: (businessId: string, isFavorited: boolean) => void;
 }
 
-/**
- * Optimistic star toggle: flips instantly, calls the API in the background,
- * and rolls back if the request fails. stopPropagation on click since this
- * is almost always rendered inside a clickable card/row — without it,
- * favoriting a lead would also open its drawer.
- */
-export function FavoriteButton({
-  businessId,
-  initialFavorited,
-  size = "md",
-  className,
-  onFavoriteChange,
-}: FavoriteButtonProps) {
-  const [isFavorited, setIsFavorited] = useState(initialFavorited);
-  const [isPending, setIsPending] = useState(false);
-
-  async function handleClick(event: React.MouseEvent) {
-    event.stopPropagation();
-    if (isPending) return;
-
-    const next = !isFavorited;
-    setIsFavorited(next);
-    setIsPending(true);
-
-    try {
-      const res = await fetch("/api/favorites", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ businessId }),
-      });
-      if (!res.ok) throw new Error(`Request failed (${res.status})`);
-
-      onFavoriteChange?.(businessId, next);
-    } catch (err) {
-      console.error("[FavoriteButton] failed to toggle favorite:", err);
-      setIsFavorited(!next);
-    } finally {
-      setIsPending(false);
-    }
-  }
-
+export function FavoriteButton({ businessId, initialFavorited, size = "md", className }: FavoriteButtonProps) {
+  const store = useFavoriteStore();
+  const read = () => store.read(businessId, initialFavorited);
+  const active = useSyncExternalStore(store.subscribe, read, () => initialFavorited);
+  const pending = useSyncExternalStore(store.subscribe, () => store.pending(businessId), () => false);
   return (
-    <motion.div
-      role="button"
-      onClick={handleClick}
-      whileTap={{ scale: 0.85 }}
-      aria-pressed={isFavorited}
-      aria-label={isFavorited ? "Remove from favorites" : "Add to favorites"}
-      className={cn(
-        "flex items-center justify-center rounded-full transition-colors",
-        size === "sm" ? "size-7" : "size-8",
-        isFavorited
-          ? "bg-accent-violet/15 text-accent-violet"
-          : "bg-black/30 text-white/70 hover:text-white",
-        className
-      )}
+    <button
+      type="button"
+      onPointerDown={event => event.stopPropagation()}
+      onClick={event => {
+        event.stopPropagation();
+        store.set(businessId, initialFavorited, !read());
+      }}
+      aria-pressed={active}
+      aria-busy={pending}
+      aria-label={active ? "Remove from favorites" : "Add to favorites"}
+      className={cn("lead-star inline-flex shrink-0 items-center justify-center rounded-full", size === "sm" ? "size-7" : "size-8", className)}
     >
-      <Star
-        className={cn(
-          size === "sm" ? "size-3.5" : "size-4",
-          isFavorited && "fill-current"
-        )}
-      />
-    </motion.div>
+      <Star aria-hidden="true" className={cn(size === "sm" ? "size-3.5" : "size-4", active && "fill-current")} />
+    </button>
   );
 }
 

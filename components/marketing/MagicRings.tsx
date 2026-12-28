@@ -590,7 +590,7 @@ const MagicRings = ({
       const s = settingsRef.current;
       if (lost) return;
       const rect = mobileSafe ? { width: container.clientWidth, height: container.clientHeight } : container.getBoundingClientRect();
-      const ratio = Math.min(window.devicePixelRatio || 1, s.maxRatio);
+      const ratio = Math.min(window.devicePixelRatio || 1, s.maxRatio, mobileSafe ? Math.sqrt(300000 / Math.max(1, rect.width * rect.height)) : 3);
       const width = Math.max(1, Math.round(rect.width * ratio));
       const height = Math.max(1, Math.round(rect.height * ratio));
       if (canvas.width !== width || canvas.height !== height) {

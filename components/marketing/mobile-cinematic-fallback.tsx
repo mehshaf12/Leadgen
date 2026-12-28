@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { useHeroHoldOnly } from "@/lib/hero-interaction";
 
-// Same cyan ripple/particle-sphere visual vocabulary on devices without WebGL.
+// Same coastal ripple/particle-sphere visual vocabulary on devices without WebGL.
 // This is a fallback, not another renderer running behind a working shader.
 export function MobileCinematicFallback({ kind, reduced = false }: { kind: "rings" | "globe"; reduced?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -34,23 +34,23 @@ export function MobileCinematicFallback({ kind, reduced = false }: { kind: "ring
           const opacity = Math.min(1, phase / .15, (1 - phase) / .25) * .8;
           for (const [width, alpha] of [[20, .025], [10, .055], [4, .14], [1.6, .7]]) {
             ctx!.beginPath(); ctx!.arc(cx, cy, r, 0, Math.PI * 2);
-            ctx!.strokeStyle = `rgba(${Math.round(118 - phase * 48)},${Math.round(200 - phase * 52)},244,${alpha * opacity})`;
+            ctx!.strokeStyle = `rgba(121,198,255,${alpha * opacity})`;
             ctx!.lineWidth = width; ctx!.stroke();
           }
         }
       } else {
         const r = unit * .395;
         const gradient = ctx!.createRadialGradient(cx, cy, r * .70, cx, cy, r * 1.22);
-        gradient.addColorStop(0, "rgba(12,53,79,.04)"); gradient.addColorStop(.54, "rgba(72,198,246,.18)"); gradient.addColorStop(.70, "rgba(95,218,255,.29)"); gradient.addColorStop(1, "rgba(32,130,212,0)");
+        gradient.addColorStop(0, "rgba(19,48,89,.04)"); gradient.addColorStop(.54, "rgba(88,212,255,.18)"); gradient.addColorStop(.70, "rgba(88,212,255,.29)"); gradient.addColorStop(1, "rgba(67,88,117,0)");
         ctx!.fillStyle = gradient; ctx!.beginPath(); ctx!.arc(cx, cy, r * 1.22, 0, Math.PI * 2); ctx!.fill();
         const angle = clock * .42, c = Math.cos(angle), s = Math.sin(angle);
         for (const [x,y,z] of points) {
           const px = x*c + z*s, depth = z*c-x*s;
           const alpha = depth > 0 ? .25 + depth * .47 : .075;
-          ctx!.fillStyle = `rgba(123,218,255,${alpha})`;
+          ctx!.fillStyle = `rgba(88,212,255,${alpha})`;
           ctx!.fillRect(cx + px*r, cy + y*r, depth > 0 ? 1.4 : .85, depth > 0 ? 1.4 : .85);
         }
-        ctx!.beginPath(); ctx!.arc(cx, cy, r, 0, Math.PI * 2); ctx!.strokeStyle = "rgba(153,231,255,.7)"; ctx!.lineWidth = 1.2; ctx!.stroke();
+        ctx!.beginPath(); ctx!.arc(cx, cy, r, 0, Math.PI * 2); ctx!.strokeStyle = "rgba(88,212,255,.7)"; ctx!.lineWidth = 1.2; ctx!.stroke();
       }
     }
     const stop = () => { if (frame) cancelAnimationFrame(frame); frame = 0; last = 0; lastDraw = 0; };

@@ -1,0 +1,77 @@
+{
+  "baselineHashes": {
+    "lib/scrape/start-scrape.ts": [
+      "2356cd08de3afbe347258ef91dface476012587149fd31a21ba55174365f5b56",
+      "e05d537174d57d7c8530fc73f0afc2e4f907bbc6530286abfbb941678770ecb4"
+    ],
+    "app/api/scrape/route.ts": [
+      "d9c1aeadc287587e78183499b59265f8a1cac61461399c44d2b4f092fb5dfad9"
+    ],
+    "app/api/chat/confirm-scrape/route.ts": [
+      "091b8ff4dacf0f940aaf6d8768155b8182e7f599848b311d7768f8293147e559",
+      "49f5cf7c55677c4c417b0e4befdce20998093fb19a0277f33bb370d6c2058813"
+    ],
+    "lib/security/rate-limit.ts": [
+      "964166e4a42614ff6c4c33af5406b4f9fa8919c4d37bb7a10b3fab37550a1dc8"
+    ],
+    "lib/scrape/maps-input.ts": [
+      "9fd072f78f60972ae1e6047a23d3d55c2bfa110d36993651558bb844652c1bae"
+    ],
+    "lib/mock-scraper.ts": [
+      "7f7c11e096a16aafc649463fe25e0bf11fd9418f2b301389f116d5639d11ca19"
+    ],
+    "lib/chat/proposals.ts": [
+      "25dc0b7e44636019314b5dc65ba0430b9621482dd5b6721ab7fcced636a03e85"
+    ],
+    "lib/chat/intent.ts": [
+      "57fa6bbf26f1bf7452976129c78e059eae76bddf285a020cf91fe8a122a406eb"
+    ],
+    "lib/chat/tools.ts": [
+      "0db3bff92c18bb533093bc125ad1a3b4334bff726006d7e60ef14512ab7414a3"
+    ],
+    "prisma/schema.prisma": [
+      "a6c6a247f55c38c20c3de03fab1fdeef91cc706f7ca9a791926bacd8fa5854fd"
+    ],
+    "prisma/migrations/20261203000000_durable_scrapes/migration.sql": [
+      "6bff52db8f66c0d9b37272c3da51e5d70f3a984a437bc7f57eca254f7e0d52b8"
+    ]
+  },
+  "patchFiles": {
+    "lib/scrape/start-scrape.ts": "5f8dc3d929e71d52ceb9e638b508775eb8176bbc70b5896e4def39e2f1566ef0",
+    "app/api/scrape/route.ts": "15922d4fa336e61a8b95e3ffa9f47042e709a878354875280eb679128f3ef35b",
+    "app/api/chat/confirm-scrape/route.ts": "ac0d838f419522b9db677d6f301731053dddb00e039288cfd0f66ab51663adae",
+    "lib/scrape/safe-error-log.ts": "d55b0ab1ef9f495fdd0340248978a06c2f4e3f6fb6a542355bbf2838aed3b5fe",
+    "tests/scrape-recovery.test.cjs": "0bd3e1f414149cd0d29f0824b241845d9438c44255604a186f6a1b418c2d1790"
+  },
+  "allowedChangedFiles": [
+    "app/api/ai/parse-query/route.ts",
+    "app/api/auth/register/route.ts",
+    "app/api/businesses/export/route.ts",
+    "app/api/chat/confirm-scrape/route.ts",
+    "app/api/chat/conversations/route.ts",
+    "app/api/chat/route.ts",
+    "app/api/favorites/route.ts",
+    "app/api/scrape/route.ts",
+    "app/globals.css",
+    "auth.ts",
+    "components/auth/auth-experience.module.css",
+    "components/auth/auth-experience.tsx",
+    "components/chat/ChatWidget.tsx",
+    "components/marketing/use-cases-section.tsx",
+    "lib/auth/password-signup.ts",
+    "lib/auth/signup-response.ts",
+    "lib/chat/intent.ts",
+    "lib/chat/proposals.ts",
+    "lib/chat/rate-limit.ts",
+    "lib/chat/tools.ts",
+    "lib/scrape/maps-input.ts",
+    "lib/scrape/start-scrape.ts",
+    "scripts/phase4-local.mjs",
+    "scripts/phase4e-report.cjs",
+    "tests/agent-conversations.test.cjs",
+    "tests/mobile-use-cases-native.test.cjs",
+    "tests/password-signup.test.cjs",
+    "tests/scrape-rate-limits.test.cjs",
+    "tests/security-hardening.test.cjs"
+  ]
+}

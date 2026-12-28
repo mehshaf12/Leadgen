@@ -12,13 +12,14 @@ export async function GET() {
 
     const organizationId = scope.organizationId;
 
-    // A single aggregate preserves the existing non-null count semantics.
-    const [aggregate, recentJobs] = await Promise.all([
-      prisma.business.aggregate({
-        where: { organizationId },
-        _count: { _all: true, website: true, email: true },
-        _avg: { rating: true },
-      }),
+    // One pass over the whole workspace. A blank provider field is not a number.
+    const [[aggregate], recentJobs] = await Promise.all([
+      prisma.$queryRaw<{ total: number; website: number; email: number; phone: number; rating: number | null }[]>`
+        SELECT COUNT(*)::int AS total, COUNT("website")::int AS website, COUNT("email")::int AS email,
+               (COUNT(*) FILTER (WHERE "phone" ~ '[^[:space:]]'))::int AS phone,
+               AVG("rating")::float8 AS rating
+        FROM "Business" WHERE "organizationId" = ${organizationId}
+      `,
       prisma.scrapeJob.findMany({
         where: { organizationId },
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -28,10 +29,11 @@ export async function GET() {
     ]);
 
     return NextResponse.json({
-      totalLeads: aggregate._count._all,
-      withWebsite: aggregate._count.website,
-      withEmail: aggregate._count.email,
-      avgRating: aggregate._avg.rating ?? 0,
+      totalLeads: aggregate.total,
+      withWebsite: aggregate.website,
+      withEmail: aggregate.email,
+      withPhone: aggregate.phone,
+      avgRating: aggregate.rating ?? 0,
       recentJobs: recentJobs.map((job) => ({
         id: job.id,
         location: job.location,

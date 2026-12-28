@@ -85,6 +85,7 @@ export function AiSearchBar({ onParsed, onActiveChange, disabled = false, onPend
 
   return (
     <div className="flex flex-col gap-1.5">
+      <label className="coast-query-label" htmlFor="ai-location-query">Describe the businesses you want</label>
       <form onSubmit={handleSubmit} className="relative">
         <div
           className="pointer-events-none absolute -inset-px rounded-xl opacity-40 blur-sm transition-opacity duration-300"
@@ -96,12 +97,12 @@ export function AiSearchBar({ onParsed, onActiveChange, disabled = false, onPend
         <div className="relative flex min-w-0 items-center gap-1.5 rounded-xl border border-accent-violet/30 bg-background/80 p-1 sm:gap-2 sm:p-1.5 backdrop-blur-sm">
           <Sparkles className="ml-2 size-4 shrink-0 text-accent-violet" />
           <Input
-            ref={inputRef} // NEW: Attached the ref here
+            ref={inputRef} id="ai-location-query"
             value={query}
             onChange={(e) => { setQuery(e.target.value); setError(null); }}
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
-            placeholder='Ask in plain English — "restaurants in Islamabad"'
+            placeholder="Cafés in Lisbon"
             disabled={isPending || disabled}
             maxLength={200}
             aria-label="Business search query"
@@ -112,7 +113,7 @@ export function AiSearchBar({ onParsed, onActiveChange, disabled = false, onPend
           <motion.div whileHover={reduceMotion || isPending || !query.trim() ? undefined : { y: -2, scale: 1.025 }} whileTap={reduceMotion || isPending ? undefined : { scale: .94 }} transition={{ type: "spring", stiffness: 450, damping: 26 }} className="shrink-0">
             <Button type="submit" disabled={disabled || isPending || !query.trim() || Boolean(inputError)} className="h-9 shrink-0 gap-1 px-2 text-[11px] sm:gap-1.5 sm:px-3 sm:text-sm">
               <motion.span animate={isPending && !reduceMotion ? { rotate: 180 } : { rotate: 0 }} transition={{ duration: .55, repeat: isPending && !reduceMotion ? Infinity : 0, ease: "linear" }}><Sparkles className="size-3.5" /></motion.span>
-              {isPending ? "Thinking…" : "Ask AI"}
+              {isPending ? "Searching…" : "Search"}
             </Button>
           </motion.div>
         </div>

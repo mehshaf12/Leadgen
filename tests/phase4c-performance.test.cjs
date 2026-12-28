@@ -54,12 +54,18 @@ test('foreign and malformed cursors cannot query business list', async () => {
 test('stats uses two scoped data queries and preserves existing response', async () => {
   const calls = [];
   const get = route('app/api/stats/route.ts', {
-    business: { aggregate: async args => {calls.push('aggregate'); assert.equal(args.where.organizationId, 'org-A'); assert.equal(JSON.stringify(args._count), JSON.stringify({_all:true,website:true,email:true})); return {_count:{_all:3,website:2,email:1},_avg:{rating:null}}; } },
+    $queryRaw: async (parts, org) => {
+      calls.push('aggregate'); assert.equal(org,'org-A');
+      const sql = parts.join('?');
+      assert.match(sql, /FROM "Business" WHERE "organizationId" = \?/);
+      assert.match(sql, /FILTER .*"phone".*:space:/);
+      return [{total:3,website:2,email:1,phone:2,rating:null}];
+    },
     scrapeJob: { findMany: async args => {calls.push('jobs'); assert.equal(args.where.organizationId,'org-A'); assert.equal(args.take,5); return [{id:'job',location:'Lahore',keyword:'dentist',status:'COMPLETED',resultCount:3,createdAt:new Date('2026-01-01')}]; } },
   });
   const result = await get();
   assert.deepEqual(calls,['aggregate','jobs']);
-  assert.equal(result.body.totalLeads,3); assert.equal(result.body.withWebsite,2); assert.equal(result.body.withEmail,1); assert.equal(result.body.avgRating,0);
+  assert.equal(result.body.totalLeads,3); assert.equal(result.body.withWebsite,2); assert.equal(result.body.withEmail,1); assert.equal(result.body.withPhone,2); assert.equal(result.body.avgRating,0);
   assert.equal(result.body.recentJobs[0].createdAt,'2026-01-01T00:00:00.000Z');
   assert.equal(result.headers['Cache-Control'],'private, no-store');
 });

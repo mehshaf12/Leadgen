@@ -47,7 +47,6 @@ export function InstallAppButton({ onClick }: { onClick: () => void }) {
   return <>
     <button type="button" onClick={install} disabled={pending} aria-label="Install LeadGen app" title="Install LeadGen app" className={styles.button}>
       <Download aria-hidden="true" className={styles.icon} />
-      <span className={styles.sheen} aria-hidden="true" />
     </button>
     <span className="sr-only" role="status">{message}</span>
     <dialog ref={dialog} className={styles.dialog} aria-labelledby={titleId} onClick={event => { if (event.target === event.currentTarget) event.currentTarget.close(); }}>

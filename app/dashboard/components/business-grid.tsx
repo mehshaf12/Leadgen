@@ -33,10 +33,6 @@ interface BusinessGridProps {
   selectionMode?: boolean;
   selectedIds?: Set<string>;
   onToggleSelect?: (id: string) => void;
-  onFavoriteChange?: (
-    businessId: string,
-    isFavorited: boolean
-  ) => void;
 }
 
 export function BusinessGrid({
@@ -49,7 +45,6 @@ export function BusinessGrid({
   selectionMode = false,
   selectedIds,
   onToggleSelect,
-  onFavoriteChange,
 }: BusinessGridProps) {
   const reduced = useReducedMotion();
 
@@ -66,14 +61,14 @@ export function BusinessGrid({
   return (
     <div className="min-h-0 w-full min-w-0 flex-1 overflow-auto p-2 sm:p-3">
       {isInitialLoad && (
-        <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+        <div className="prospect-grid grid min-w-0 gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,255px),1fr))]">
           {Array.from({ length: 8 }).map((_, i) => (
             <div
               key={`card-skeleton-${i}`}
               aria-hidden="true"
-              className="flex overflow-hidden rounded-xl border border-border bg-card sm:flex-col"
+              className="lead-skeleton flex overflow-hidden rounded-xl border border-border bg-card sm:flex-col"
             >
-              <div className="skeleton-shimmer min-h-24 w-[72px] shrink-0 min-[390px]:w-[96px] sm:h-22 sm:min-h-0 sm:w-full" />
+              <div className="skeleton-shimmer min-h-24 w-[72px] shrink-0 min-[390px]:w-[96px] sm:h-[88px] sm:min-h-0 sm:w-full" />
 
               <div className="flex flex-1 flex-col gap-1.5 p-2.5 sm:p-3">
                 <div className="skeleton-shimmer h-3 w-1/2 rounded" />
@@ -91,7 +86,7 @@ export function BusinessGrid({
       )}
 
       {!isInitialLoad && data.length > 0 && (
-        <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+        <div className="prospect-grid grid min-w-0 gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,255px),1fr))]">
           {data.map((business, index) => {
             const isSelected =
               selectedIds?.has(business.id) ?? false;
@@ -119,18 +114,17 @@ export function BusinessGrid({
                   ) {
                     event.preventDefault();
 
-                    selectionMode
-                      ? onToggleSelect?.(business.id)
-                      : onRowClick(business);
+                    if (selectionMode) onToggleSelect?.(business.id);
+                    else onRowClick(business);
                   }
                 }}
                 initial={
-                  reduced
+                  reduced || index >= 12
                     ? false
                     : {
                         opacity: 0,
-                        y: 24,
-                        scale: 0.96,
+                        y: 8,
+                        scale: 1,
                       }
                 }
                 animate={{
@@ -139,25 +133,25 @@ export function BusinessGrid({
                   scale: 1,
                 }}
                 transition={
-                  reduced
+                  reduced || index >= 12
                     ? { duration: 0 }
                     : {
                         type: "spring",
                         stiffness: 300,
                         damping: 26,
                         delay:
-                          Math.min(index % 12, 8) * 0.035,
+                          Math.min(index, 6) * 0.025,
                       }
                 }
                 whileHover={
-                  reduced
+                  reduced || index >= 12
                     ? undefined
-                    : { y: -5, scale: 1.012 }
+                    : { y: -2 }
                 }
                 whileTap={
-                  reduced
+                  reduced || index >= 12
                     ? undefined
-                    : { scale: 0.975 }
+                    : { scale: 0.992 }
                 }
                 className={`leadgen-compact-card lead-prospect-card group relative flex min-w-0 max-w-full cursor-pointer flex-row overflow-hidden rounded-xl border bg-card text-left transition-colors hover:border-accent-cyan/60 sm:flex-col ${
                   isSelected
@@ -166,12 +160,12 @@ export function BusinessGrid({
                 }`}
               >
                 {/* Business image */}
-                <div className="relative w-[72px] shrink-0 self-stretch overflow-hidden min-[390px]:w-[96px] sm:h-22 sm:w-full">
+                <div className="lead-media relative w-[72px] shrink-0 self-stretch overflow-hidden min-[390px]:w-[96px] sm:h-[88px] sm:w-full">
                   <LeadImage
                     src={business.image}
                     alt={business.name}
                     category={business.category}
-                    className="h-full w-full transition-transform duration-500 motion-safe:group-hover:scale-110"
+                    className="h-full w-full transition-transform duration-500 motion-safe:group-hover:scale-[1.035]"
                     iconClassName="size-8"
                   />
 
@@ -179,38 +173,38 @@ export function BusinessGrid({
                     aria-hidden="true"
                     className="lead-card-image-wash pointer-events-none absolute inset-0"
                   />
-
-                  {selectionMode ? (
-                    <div
-                      className="absolute left-2 top-2 flex size-7 items-center justify-center rounded-md bg-black/60 backdrop-blur-sm"
-                      onClick={(event) =>
-                        event.stopPropagation()
-                      }
-                    >
-                      <Checkbox
-                        checked={isSelected}
-                        onCheckedChange={() =>
-                          onToggleSelect?.(business.id)
-                        }
-                        className="border-white/60"
-                      />
-                    </div>
-                  ) : (
-                    <FavoriteButton
-                      businessId={business.id}
-                      initialFavorited={business.isFavorited}
-                      size="sm"
-                      className="absolute right-2 top-2 backdrop-blur-sm"
-                      onFavoriteChange={onFavoriteChange}
-                    />
-                  )}
                 </div>
 
+                {selectionMode ? (
+                  <div
+                    className="lead-select absolute left-2 top-2 flex size-7 items-center justify-center rounded-md bg-black/60 backdrop-blur-sm"
+                    onClick={(event) =>
+                      event.stopPropagation()
+                    }
+                  >
+                    <Checkbox
+                      aria-label={`Select ${business.name}`}
+                      checked={isSelected}
+                      onCheckedChange={() =>
+                        onToggleSelect?.(business.id)
+                      }
+                      className="border-white/60"
+                    />
+                  </div>
+                ) : (
+                  <FavoriteButton
+                    businessId={business.id}
+                    initialFavorited={business.isFavorited}
+                    size="sm"
+                    className="absolute right-2 top-2 backdrop-blur-sm"
+                  />
+                )}
+
                 {/* Compact card content */}
-                <div className="flex min-w-0 flex-1 flex-col gap-1.5 p-2.5 sm:p-3">
+                <div className="lead-info flex min-w-0 flex-1 flex-col gap-1.5 p-2.5 sm:p-3">
                   {/* Category and status */}
-                  <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                    <span className="min-w-0 break-words text-xs text-muted-foreground">
+                  <div className="lead-kind flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                    <span className="lead-category min-w-0 truncate text-xs text-muted-foreground" title={business.category}>
                       {business.category}
                     </span>
 
@@ -223,12 +217,12 @@ export function BusinessGrid({
                   </div>
 
                   {/* Business name */}
-                  <h3 className="min-w-0 break-words font-display text-[15px] font-semibold leading-tight sm:text-base">
+                  <h3 title={business.name} className="min-w-0 break-words font-display text-[15px] font-semibold leading-tight sm:text-base">
                     {business.name}
                   </h3>
 
                   {/* Location and rating */}
-                  <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                  <div className="lead-geo flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                     <span className="flex min-w-0 items-center gap-1.5">
                       <MapPin className="size-3.5 shrink-0" />
 
@@ -256,37 +250,28 @@ export function BusinessGrid({
                   </div>
 
                   {/* Compact contact panel */}
-                  <div className="lead-contact-panel mt-0.5 flex min-w-0 flex-col rounded-lg border border-white/10 bg-black/15 px-2 py-0.5">
+                  <div className="lead-contact-panel flex min-w-0 flex-col">
                     {/* Phone number */}
                     <div className="lead-contact-row flex min-w-0 items-center gap-1 py-1">
                       <div className="min-w-0 flex-1">
-                        <LeadPhone
-                          phone={business.phone}
-                          interactive={!selectionMode}
-                        />
+                        <LeadPhone phone={business.phone} interactive={!selectionMode} />
                       </div>
 
-                      {!selectionMode &&
-                        business.phone?.trim() && (
-                          <LeadCopy
+                      {!selectionMode && business.phone?.trim() && <LeadCopy
                             key={`${business.id}-phone`}
                             value={business.phone.trim()}
                             label="phone number"
-                          />
-                        )}
+                          />}
                     </div>
 
                     {/* Website */}
                     <div className="lead-contact-row min-w-0 border-t border-white/5 py-1.5">
-                      <LeadWebsite
-                        website={business.website}
-                        interactive={!selectionMode}
-                      />
+                      <LeadWebsite website={business.website} interactive={!selectionMode} />
                     </div>
                   </div>
 
                   {/* Card footer */}
-                  <div className="mt-auto flex min-w-0 flex-wrap items-center gap-1.5 border-t border-white/5 pt-1.5 text-[11px] text-muted-foreground">
+                  <div className="lead-bottom mt-auto flex min-w-0 flex-wrap items-center gap-1.5 border-t border-white/5 pt-1.5 text-[11px] text-muted-foreground">
                     {business.email?.trim() && (
                       <span className="flex items-center gap-1">
                         <Mail className="size-3.5 text-accent-violet" />

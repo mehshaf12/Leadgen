@@ -34,7 +34,7 @@ export function AdminTabs() {
               aria-hidden="true"
             />
             {tab.label}
-            {active && <span aria-hidden="true" className="ml-0.5 size-1.5 rounded-full bg-accent-cyan shadow-[0_0_10px_rgba(103,232,249,0.45)]" />}
+            {active && <span aria-hidden="true" className="ml-0.5 size-1.5 rounded-full bg-accent-cyan shadow-[0_0_10px_rgba(88,212,255,0.45)]" />}
           </Link>
         );
       })}

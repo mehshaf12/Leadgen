@@ -1277,7 +1277,7 @@ const CrystalizedBall = ({
     const resizeSurface = () => {
       const nextWidth = Math.max(1, container.clientWidth);
       const nextHeight = Math.max(1, container.clientHeight);
-      const nextDpr = Math.min(window.devicePixelRatio || 1, mobileSafe ? .85 : window.matchMedia("(max-width: 767px)").matches ? 1 : 1.75, Math.sqrt(PIXEL_BUDGET / (nextWidth * nextHeight))) * renderScale;
+      const nextDpr = Math.min(window.devicePixelRatio || 1, mobileSafe ? .85 : window.matchMedia("(max-width: 767px)").matches ? 1 : 1.75, Math.sqrt((mobileSafe ? 310000 : PIXEL_BUDGET) / (nextWidth * nextHeight))) * renderScale;
       if (nextWidth === width && nextHeight === height && nextDpr === renderer.dpr && gl.canvas.width === Math.floor(nextWidth * nextDpr) && gl.canvas.height === Math.floor(nextHeight * nextDpr)) return;
       width = nextWidth;
       height = nextHeight;
@@ -1311,15 +1311,15 @@ const CrystalizedBall = ({
         raf = requestAnimationFrame(frame);
         return;
       }
-      // Touch phones already intentionally render at ~30 FPS. Do not interpret
-      // that cadence as a slow desktop, and ignore long suspension gaps.
-      if (adaptiveResolution && !mobileSafe && !mobile.matches && lastDraw && renderScale > .7) {
+      // Measure presented frames against the phone's intentional 30 Hz cadence.
+      const phone = mobileSafe || mobile.matches;
+      if ((adaptiveResolution || mobileSafe) && lastDraw && renderScale > .7) {
         const interval = now - lastDraw;
         if (interval > 0 && interval < 1000) {
           frameTimeSum += interval;
           frameSamples++;
-          if (frameSamples >= 60) {
-            if (frameTimeSum / frameSamples >= 25) {
+          if (frameSamples >= (phone ? 30 : 60)) {
+            if (frameTimeSum / frameSamples >= (phone ? 47 : 25)) {
               renderScale = renderScale === 1 ? .85 : .7;
               resizeSurface();
             }

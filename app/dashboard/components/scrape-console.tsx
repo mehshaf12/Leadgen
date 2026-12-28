@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
-import { Lock, Sparkles, ChevronDown, CheckCircle2, AlertCircle } from "lucide-react";
+import { Lock, Sparkles, CheckCircle2, AlertCircle } from "lucide-react";
 
 import { AiSearchBar } from "./ai-search-bar";
 import { NewScrapeForm, type ScrapePrefill, type ScrapeStatus } from "./new-scrape-form";
@@ -20,19 +20,14 @@ interface ScrapeConsoleProps {
 
 type Usage = { used: number; limit: number; remaining: number; reached: boolean };
 
-/**
- * Everything related to "find new leads" lives in one visually cohesive
- * card: the AI search bar as the clear primary action, manual location/
- * keyword entry as a smaller secondary row beneath it (kept always
- * visible, not collapsed — a collapsed version risked hiding an
- * AI-triggered scrape's progress ring when the section was closed),
- * and recent activity as a slim collapsible strip rather than a large
- * fixed block.
- *
- * It also reads the account's lead allowance. When the limit is reached the
- * search forms are locked and a banner explains why; the server enforces the
- * limit too, so this is only the friendly side of it.
- */
+function SearchMethod({manual, select, pending = false}: {manual: boolean; select: (value:boolean) => void; pending?: boolean}) {
+  return <div className="coast-method" role="group" aria-label="Search method" data-manual={manual ? "yes" : "no"}>
+    <button type="button" aria-pressed={!manual} aria-controls="leadgen-ai-search" onClick={() => select(false)}>AI search</button>
+    <button type="button" aria-pressed={manual} aria-controls="leadgen-manual-search" disabled={pending} onClick={() => select(true)}>City &amp; business</button>
+  </div>;
+}
+
+// Both forms stay mounted to preserve input and in-flight searches across mode changes.
 export function ScrapeConsole({ onComplete, onActivityChange, refreshToken, recentJobs }: ScrapeConsoleProps) {
   const [prefill, setPrefill] = useState<ScrapePrefill | null>(null);
   const [usage, setUsage] = useState<Usage | null>(null);
@@ -51,7 +46,7 @@ export function ScrapeConsole({ onComplete, onActivityChange, refreshToken, rece
       sessionStorage.removeItem("leadgen:search-draft");
       if (!location && !keyword && saved) {
         const parsed = JSON.parse(saved);
-        if (typeof parsed?.location === "string" && typeof parsed?.keyword === "string") {
+        if (Number.isFinite(parsed?.created) && Math.abs(Date.now() - parsed.created) < 30 * 60_000 && typeof parsed?.location === "string" && typeof parsed?.keyword === "string") {
           location = parsed.location; keyword = parsed.keyword;
         }
       }
@@ -110,7 +105,7 @@ export function ScrapeConsole({ onComplete, onActivityChange, refreshToken, rece
   const searchBusy = phase === "submitting" || phase === "running";
 
   return (
-    <div className="relative flex flex-col gap-3 overflow-hidden rounded-2xl border border-accent-violet/15 bg-card/60 p-3 shadow-[0_12px_50px_rgba(0,0,0,.16)] backdrop-blur-xl sm:p-4">
+    <div className="coast-console relative flex flex-col gap-3 overflow-hidden rounded-lg border border-border bg-card p-3 sm:p-4">
       {reached && usage && (
         <div
           role="status"
@@ -136,7 +131,7 @@ export function ScrapeConsole({ onComplete, onActivityChange, refreshToken, rece
 
       <div className="relative space-y-1.5 text-xs" aria-live="polite">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="font-medium text-foreground">Leads usage</span>
+          <span className="font-medium text-foreground">Lead allowance</span>
           {usage ? <span className="font-medium tabular-nums text-foreground">{usage.used} / {usage.limit}</span> : <span className="text-muted-foreground">{usageError ? "Usage unavailable" : "Checking usage…"}</span>}
         </div>
         {usage && <>
@@ -152,36 +147,16 @@ export function ScrapeConsole({ onComplete, onActivityChange, refreshToken, rece
       </div>
 
       <div className="pointer-events-none absolute -right-16 -top-24 size-48 rounded-full bg-accent-violet/10 blur-[70px]" aria-hidden="true" />
-      {/* Disable search inputs, not the job status or the manual-search toggle. */}
-      <div className="flex flex-col gap-3">
-        <AiSearchBar onParsed={setPrefill} disabled={searchBusy || reached} onPendingChange={setAiPending} />
-
-        <motion.button
-          type="button"
-          onClick={() => setManualOpen((value) => !value)}
-          aria-expanded={manualOpen}
-          aria-controls="leadgen-manual-search"
-          whileHover={reduceMotion ? undefined : { x: 3 }}
-          whileTap={reduceMotion ? undefined : { scale: .96 }}
-          className="flex w-fit items-center gap-1.5 self-start rounded-lg px-1 py-1 text-[11px] font-medium text-muted-foreground outline-none transition-colors hover:text-accent-violet focus-visible:ring-2 focus-visible:ring-accent-violet"
-        >
-          <motion.span animate={{ rotate: manualOpen ?  180 : 0 }} transition={{ type: "spring", stiffness: 380, damping: 25 }}><ChevronDown className="size-3.5" /></motion.span>
-          {manualOpen ?  "Hide manual search" : "Search with location & keyword"}
-        </motion.button>
-        {/* Keep manual progress visible for AI-triggered scrapes, even when collapsed manually. */}
-        <motion.div
-              id="leadgen-manual-search"
-              inert={!manualOpen}
-              aria-hidden={!manualOpen}
-              initial={false}
-              animate={{ opacity: manualOpen ? 1 : 0, height: manualOpen ? "auto" : 0, y: manualOpen ? 0 : -8 }}
-              transition={reduceMotion ? { duration: 0 } : { height: { type: "spring", stiffness: 260, damping: 28 }, opacity: { duration: .18 }, y: { type: "spring", stiffness: 310, damping: 26 } }}
-              className="overflow-hidden"
-            >
-              <div className="border-t border-border/70 pt-3">
-                <NewScrapeForm onComplete={onComplete} prefill={prefill} draft={draft} onStatusChange={handleStatusChange} disabled={aiPending || reached} />
-              </div>
-        </motion.div>
+      <div className="coast-search-tools">
+        <SearchMethod manual={manualOpen} select={setManualOpen} pending={aiPending} />
+        <div id="leadgen-ai-search" hidden={manualOpen}>
+          <AiSearchBar onParsed={setPrefill} disabled={searchBusy || reached} onPendingChange={setAiPending} />
+          <p className="coast-query-hint">Include a city and a business type. Running a search uses credits.</p>
+        </div>
+        <div id="leadgen-manual-search" hidden={!manualOpen}>
+          {draft && !prefill && scrapeStatus.phase === "idle" && <p className="coast-draft-note">Draft from the demo · Review your search before using credits.</p>}
+          <NewScrapeForm onComplete={onComplete} prefill={prefill} draft={draft} onStatusChange={handleStatusChange} disabled={aiPending || reached} />
+        </div>
       </div>
 
       {/* Status is independent of manual controls, so AI-triggered jobs remain
@@ -191,7 +166,7 @@ export function ScrapeConsole({ onComplete, onActivityChange, refreshToken, rece
         animate={{ height: !manualOpen ? "auto" : 0, opacity: !manualOpen ? 1 : 0 }}
         transition={reduceMotion ? { duration: 0 } : { type: "spring", stiffness: 260, damping: 29 }}
         className="overflow-hidden"
-        aria-live="polite"
+        aria-hidden={manualOpen} aria-live="polite"
       >
         <div className="rounded-xl border border-accent-violet/20 bg-accent-violet/[.045] p-3">
           <div className="flex items-center justify-between gap-3 text-xs">

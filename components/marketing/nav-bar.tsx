@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { MouseEvent as ReactMouseEvent } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { CHAT_URL, requestChat } from "@/lib/chat/navigation";
 import { signOutAction } from "@/lib/auth-actions";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
@@ -19,7 +20,6 @@ import {
   LogOut,
   Menu,
   PhoneCall,
-  Radar,
   ShieldCheck,
   Sparkles,
   Star,
@@ -34,37 +34,39 @@ import { UsageBar, UsageBarSkeleton } from "@/components/ui/usage-bar";
 import { usePwaInstall } from "@/components/pwa/pwa-runtime";
 import { InstallAppButton } from "@/components/pwa/install-button";
 
+function ChatLabel() {
+  return (
+    <>
+      <svg className="chat-mark" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M15 4H9a7 7 0 0 0-7 7v1a7 7 0 0 0 3.5 6.06L5 21l4.7-2H14a7 7 0 0 0 7-7v-1"
+          stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round" />
+        <path d="M9 10.5v2m5-2v2" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" />
+        <path d="M20 0c.55 2.8 1.2 3.45 4 4-2.8.55-3.45 1.2-4 4-.55-2.8-1.2-3.45-4-4 2.8-.55 3.45-1.2 4-4Z" fill="currentColor" />
+      </svg>
+      LeadGen AI
+    </>
+  );
+}
+
 const USE_CASES = [
   {
     icon: PhoneCall,
-    index: "01",
     title: "Cold callers",
-    description: "Build ready-to-dial lead lists without hours of manual research.",
-    detail: "Dial-ready leads",
     href: "/#use-case-cold-callers",
   },
   {
     icon: Target,
-    index: "02",
     title: "Sales team",
-    description: "Find target accounts and build a stronger outbound pipeline.",
-    detail: "Prospecting",
     href: "/#use-case-sales-teams",
   },
   {
     icon: BriefcaseBusiness,
-    index: "03",
     title: "Agencies & freelancers",
-    description: "Source companies that fit your next client campaign.",
-    detail: "Client sourcing",
     href: "/#use-case-agencies-freelancers",
   },
   {
     icon: Store,
-    index: "04",
     title: "Local business marketing",
-    description: "Discover local businesses by location and category.",
-    detail: "Local discovery",
     href: "/#use-case-local-business-marketing",
   },
 ];
@@ -203,7 +205,7 @@ function AvatarBadge({
   return (
     <span
       aria-hidden
-      className={`flex shrink-0 items-center justify-center rounded-full font-semibold text-white ${className}`}
+      className={`flex shrink-0 items-center justify-center rounded-full font-semibold text-[#07182B] ${className}`}
       style={{ background: "var(--gradient-signature)" }}
     >
       {initial}
@@ -409,11 +411,16 @@ export function NavBar({
     };
   }, []);
 
-  useEffect(() => {
+  // Reset menus during a route change before a stale dropdown can paint.
+  const [menuPath, setMenuPath] = useState(pathname);
+  if (menuPath !== pathname) {
+    setMenuPath(pathname);
     setUseCasesOpen(false);
     setMobileOpen(false);
     setAccountOpen(false);
+  }
 
+  useEffect(() => {
     const pendingUseCase = pendingUseCaseRef.current ?? USE_CASES.find(item => item.href.split("#")[1] === window.location.hash.slice(1));
 
     if (pathname !== "/" || !pendingUseCase) return;
@@ -456,6 +463,13 @@ export function NavBar({
     setMobileOpen(false);
     setAccountOpen(false);
   };
+
+  const chatHref = isAuthenticated ? CHAT_URL : "/login?chat=1";
+  function handleChat(event: ReactMouseEvent<HTMLAnchorElement>) {
+    closeMenus();
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    if (isAuthenticated && requestChat()) event.preventDefault();
+  }
 
   const handleSignOut = async () => {
     setSigningOut(true);
@@ -501,7 +515,7 @@ export function NavBar({
         className="fixed inset-x-0 top-3 z-50 px-3 sm:top-4 sm:px-5"
       >
         <div
-          className={`glass relative mx-auto flex max-w-5xl items-center justify-between rounded-2xl border px-3.5 transition-[height,background-color,box-shadow,border-color] duration-300 sm:px-4 ${
+          className={`site-navigation glass relative mx-auto flex max-w-5xl items-center justify-between rounded-2xl border px-3.5 transition-[height,background-color,box-shadow,border-color] duration-300 sm:px-4 ${
             scrolled
               ? "h-[50px] lg:h-[52px] border-white/15 bg-background/85 shadow-xl shadow-black/35 backdrop-blur-2xl"
               : "h-[52px] lg:h-[60px] border-white/10 shadow-2xl shadow-black/25"
@@ -526,38 +540,13 @@ export function NavBar({
             onMouseLeave={() => setBrandHovered(false)}
             onFocus={() => setBrandHovered(true)}
             onBlur={() => setBrandHovered(false)}
-            className="group relative z-10 flex min-w-0 items-center gap-2.5 rounded-xl min-[390px]:min-w-[156px] outline-none focus-visible:ring-2 focus-visible:ring-accent-violet/70"
+            className="group relative z-10 flex min-w-0 items-center gap-2.5 rounded-xl lg:min-w-[150px] outline-none focus-visible:ring-2 focus-visible:ring-accent-violet/70"
           >
-            <motion.span
-              className="relative flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-white/[0.06]"
-              whileHover={
-                reduceMotion ? undefined : { rotate: -7, scale: 1.05 }
-              }
-              transition={transition}
-            >
-              <motion.span
-                aria-hidden
-                className="absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-                style={{ background: "var(--gradient-signature)" }}
-              />
-
-              <motion.span
-                animate={
-                  brandHovered && !reduceMotion
-                    ? { rotate: 90, scale: 0.9 }
-                    : { rotate: 0, scale: 1 }
-                }
-                transition={transition}
-                className="relative"
-              >
-                {brandHovered ? (
-                  <Sparkles className="size-4 text-white" />
-                ) : (
-                  <Radar className="size-4 text-accent-cyan" />
-                )}
-              </motion.span>
-            </motion.span>
-
+            <svg className="lead-mark" viewBox="0 0 36 36" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.7">
+              <circle cx="18" cy="18" r="15" strokeDasharray="72 24" />
+              <circle cx="18" cy="18" r="9" strokeDasharray="43 15" />
+              <path d="M17 19 31 5m-8 0h8v8" />
+            </svg>
             <span className="relative block h-6 min-w-0 overflow-hidden">
               <AnimatePresence mode="wait" initial={false}>
                 {!brandHovered ? (
@@ -638,10 +627,10 @@ export function NavBar({
             <Link
               href="/#home"
               onClick={closeMenus}
-              className={navLinkClass(pathname === "/")}
+              className={navLinkClass(pathname === "/" && !useCasesOpen)}
               aria-label="Home"
             >
-              {pathname === "/" && (
+              {pathname === "/" && !useCasesOpen && (
                 <motion.span
                   layoutId="leadgen-nav-active"
                   className="absolute inset-0 -z-10 rounded-full bg-accent/80"
@@ -651,36 +640,71 @@ export function NavBar({
               Home
             </Link>
 
-            <button
-              type="button"
-              onClick={toggleUseCases}
-              aria-expanded={useCasesOpen}
-              aria-controls="use-cases-menu"
-              className={`${navLinkClass(useCasesOpen)} group inline-flex items-center gap-1.5`}
+            <div
+              className="nav-use-wrap"
+              onBlur={(event) => {
+                if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
+                  setUseCasesOpen(false);
+                }
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") event.currentTarget.querySelector("button")?.focus();
+              }}
             >
-              Use cases
-              <ChevronDown
-                className={`size-3.5 transition-transform duration-300 ${
-                  useCasesOpen
-                    ? "rotate-180 text-accent-violet"
-                    : "text-muted-foreground group-hover:text-foreground"
-                }`}
-              />
-
-              {useCasesOpen && (
-                <motion.span
-                  layoutId="leadgen-nav-active"
-                  className="absolute inset-0 -z-10 rounded-full bg-accent/80"
-                  transition={transition}
+              <button
+                type="button"
+                onClick={toggleUseCases}
+                aria-expanded={useCasesOpen}
+                aria-controls="use-cases-menu"
+                className={`${navLinkClass(useCasesOpen)} group inline-flex items-center gap-1.5`}
+              >
+                Use cases
+                <ChevronDown
+                  className={`size-3.5 transition-transform duration-300 ${
+                    useCasesOpen
+                      ? "rotate-180 text-accent-violet"
+                      : "text-muted-foreground group-hover:text-foreground"
+                  }`}
                 />
-              )}
-            </button>
 
+                {useCasesOpen && (
+                  <motion.span
+                    layoutId="leadgen-nav-active"
+                    className="absolute inset-0 -z-10 rounded-full bg-accent/80"
+                    transition={transition}
+                  />
+                )}
+              </button>
+              <AnimatePresence>
+                {useCasesOpen && !mobileOpen && (
+                  <motion.div
+                    id="use-cases-menu"
+                    initial={reduceMotion ? false : { opacity: 0, y: -5 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={reduceMotion ? undefined : { opacity: 0, y: -3 }}
+                    transition={{ duration: reduceMotion ? 0 : 0.14 }}
+                  >
+                    {USE_CASES.map((item) => (
+                      <Link key={item.href} href={item.href}
+                        onClick={(event) => handleUseCaseClick(event, item)}>
+                        <item.icon aria-hidden size={17} strokeWidth={1.75} />
+                        {item.title}
+                        <ArrowRight aria-hidden size={14} />
+                      </Link>
+                    ))}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+
+            <Link href={chatHref} prefetch={false} onClick={handleChat} className="nav-chat-direct">
+              <ChatLabel />
+            </Link>
             <Link
               href="/about"
               className={navLinkClass(pathname.startsWith("/about"))}
             >
-              {pathname.startsWith("/about") && (
+              {pathname.startsWith("/about") && !useCasesOpen && (
                 <motion.span
                   layoutId="leadgen-nav-active"
                   className="absolute inset-0 -z-10 rounded-full bg-accent/80"
@@ -692,7 +716,7 @@ export function NavBar({
           </nav>
 
           {/* Desktop actions */}
-          <div className="hidden items-center gap-1.5 lg:flex">
+          <div className="nav-actions hidden items-center gap-1.5 lg:flex">
             {/* NEW: Animated GitHub star button */}
             <GitHubStarButton reduceMotion={Boolean(reduceMotion)} />
             {!pwaInstalled && <InstallAppButton onClick={closeMenus} />}
@@ -752,8 +776,15 @@ export function NavBar({
             )}
           </div>
 
-          {/* Mobile actions: install remains visible without opening the menu. */}
-          <div className="relative z-10 ml-2 flex shrink-0 items-center gap-1.5 lg:hidden">
+          {/* Mobile actions: access the dashboard from the demo. */}
+          <div className="nav-actions nav-phone relative z-10 ml-2 flex shrink-0 items-center gap-1.5 lg:hidden">
+            {isAuthenticated && pathname === "/" && (
+              <Link href="/dashboard" onClick={closeMenus} aria-label="Dashboard"
+                className="nav-dashboard-icon inline-flex size-11 shrink-0 items-center justify-center rounded-xl text-foreground" title="Dashboard">
+                <LayoutDashboard className="size-[18px]" aria-hidden />
+              </Link>
+            )}
+            <Link className="nav-chat-direct" href={chatHref} onClick={handleChat} prefetch={false}><ChatLabel /></Link>
             {!pwaInstalled && <InstallAppButton onClick={closeMenus} />}
             <button
               type="button"
@@ -793,117 +824,6 @@ export function NavBar({
             </button>
           </div>
         </div>
-
-        {/* Desktop use-cases panel */}
-        <AnimatePresence>
-          {useCasesOpen && (
-            <motion.div
-              id="use-cases-menu"
-              initial={
-                reduceMotion
-                  ? false
-                  : {
-                      opacity: 0,
-                      y: -8,
-                      scale: 0.985,
-                      filter: "blur(8px)",
-                    }
-              }
-              animate={{
-                opacity: 1,
-                y: 0,
-                scale: 1,
-                filter: "blur(0px)",
-              }}
-              exit={
-                reduceMotion
-                  ? undefined
-                  : {
-                      opacity: 0,
-                      y: -7,
-                      scale: 0.99,
-                      filter: "blur(6px)",
-                    }
-              }
-              transition={transition}
-              className="glass mx-auto mt-2 hidden w-full max-w-3xl overflow-hidden rounded-2xl border border-white/10 bg-background/90 shadow-2xl shadow-black/40 backdrop-blur-2xl lg:block"
-            >
-              <div className="grid lg:grid-cols-[0.72fr_1.28fr]">
-                <div className="relative flex flex-col justify-between overflow-hidden border-b border-white/10 p-4 lg:border-b-0 lg:border-r">
-                  <div
-                    aria-hidden
-                    className="pointer-events-none absolute -right-16 -top-20 size-56 rounded-full opacity-25 blur-3xl"
-                    style={{ background: "var(--gradient-signature)" }}
-                  />
-
-                  <div className="relative">
-                    <h2 className="max-w-xs font-display text-xl leading-tight tracking-tight sm:text-2xl">
-                      Find your next leads.
-                    </h2>
-
-                    <p className="mt-3 max-w-xs text-xs leading-5 text-muted-foreground sm:text-sm sm:leading-6">
-                      Search businesses and export contact details.
-                    </p>
-                  </div>
-
-                  <Link
-                    href="/dashboard"
-                    onClick={closeMenus}
-                    className="group relative mt-3 inline-flex w-fit items-center gap-2 text-xs font-semibold text-foreground sm:text-sm"
-                  >
-                    Explore lead discovery
-                    <ArrowRight className="size-3.5 text-accent-cyan transition-transform group-hover:translate-x-1" />
-                  </Link>
-                </div>
-
-                <div className="grid grid-cols-1 gap-1 p-2 sm:grid-cols-2">
-                  {USE_CASES.map((useCase, index) => (
-                    <motion.div
-                      key={useCase.title}
-                      initial={
-                        reduceMotion ? false : { opacity: 0, y: 8 }
-                      }
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{
-                        ...transition,
-                        delay: reduceMotion ? 0 : index * 0.045,
-                      }}
-                    >
-                      <Link
-                        href={useCase.href}
-                        onClick={(event) =>
-                          handleUseCaseClick(event, useCase)
-                        }
-                       className="group relative flex h-full min-h-[104px] flex-col overflow-hidden rounded-lg border border-transparent p-2.5 transition-colors duration-200 hover:border-white/10 hover:bg-white/[0.045] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-violet/70 sm:p-3"
-                      >
-                        <span className="absolute right-3 top-3 font-mono text-[10px] text-muted-foreground/50 transition-colors group-hover:text-accent-cyan">
-                          {useCase.index}
-                        </span>
-
-                        <span className="mb-2 flex size-8 items-center justify-center rounded-lg border border-accent-violet/15 bg-accent-violet/10 transition-all duration-300 group-hover:scale-105 group-hover:border-accent-violet/35 group-hover:bg-accent-violet/20">
-                          <useCase.icon className="size-4 text-accent-violet transition-transform duration-300 group-hover:-rotate-6" />
-                        </span>
-
-                        <span className="text-[13px] font-semibold tracking-tight text-foreground">
-                          {useCase.title}
-                        </span>
-
-                        <span className="mt-1 text-[11px] leading-[1.55] text-muted-foreground">
-                          {useCase.description}
-                        </span>
-
-                        <span className="mt-auto flex items-center gap-1 pt-1.5 text-[10px] font-medium text-accent-cyan opacity-0 transition-all duration-200 group-hover:translate-x-0.5 group-hover:opacity-100">
-                          {useCase.detail}
-                          <ArrowUpRight className="size-3" />
-                        </span>
-                      </Link>
-                    </motion.div>
-                  ))}
-                </div>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
 
         {/* Desktop account menu */}
         <AnimatePresence>
@@ -1036,6 +956,11 @@ export function NavBar({
               className="glass ml-auto mt-1.5 w-full max-w-[360px] origin-top-right overflow-x-hidden overflow-y-auto overscroll-contain rounded-xl border border-white/10 bg-background/95 p-2 shadow-2xl shadow-black/40 backdrop-blur-2xl lg:hidden"
             >
               <nav aria-label="Mobile navigation" className="flex flex-col gap-1">
+                <Link href={chatHref} onClick={handleChat} prefetch={false}
+                  className="nav-chat-direct">
+                  <ChatLabel />
+                </Link>
+
                 <div className="grid grid-cols-2 gap-1">
                   <Link href="/#home" onClick={closeMenus} className="flex min-h-11 min-w-0 items-center gap-2 rounded-lg px-2 py-1.5 text-[12px] leading-tight text-muted-foreground transition-colors hover:bg-white/[0.05] hover:text-foreground motion-safe:active:scale-[0.97]">
                     <House className="size-4 shrink-0 text-accent-cyan" />

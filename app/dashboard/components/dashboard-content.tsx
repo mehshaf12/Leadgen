@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 
+import { WorkspaceHeader, QuickFilters } from "./coast-tools";
 import { FilterSidebar } from "./filter-sidebar";
 import { StatsOverview } from "./stats-overview";
 import { ScrapeConsole } from "./scrape-console";
@@ -110,9 +111,14 @@ export function DashboardContent() {
 
   return (
     <div className="flex min-h-0 w-full min-w-0 flex-1 overflow-hidden">
-      <main className="flex min-h-0 min-w-0 w-full flex-1 flex-col overflow-hidden">
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-color:rgba(139,92,246,.3)_transparent] [scrollbar-width:thin]">
+      <main className="coast-desk flex min-h-0 min-w-0 w-full flex-1 flex-col overflow-hidden">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-color:rgba(181,212,255,.3)_transparent] [scrollbar-width:thin]">
           <div className="mx-auto w-full max-w-[1720px] px-3 pb-8 pt-2 sm:px-6 sm:pt-3 xl:px-8">
+            <WorkspaceHeader jump={() => {
+              const section = document.getElementById("saved-leads");
+              section?.focus({ preventScroll: true });
+              section?.scrollIntoView({ block: "start", behavior: reduceMotion ? "instant" : "smooth" });
+            }} />
             <motion.section
               initial={reduceMotion ? false : { opacity: 0, y: 18, scale: .99 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -140,9 +146,10 @@ export function DashboardContent() {
               initial={reduceMotion ? false : { opacity: 0, y: 18 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ type: "spring", stiffness: 180, damping: 24, delay: .17 }}
-              aria-label="Saved leads"
+              id="saved-leads" tabIndex={-1} aria-label="Saved leads"
               className="mt-4 overflow-hidden rounded-2xl border border-border/70 bg-card/30 shadow-[0_18px_60px_rgba(0,0,0,.15)] sm:mt-5"
             >
+              <QuickFilters filters={filters} apply={setFilters} />
               <LeadsView
                 filters={filters}
                 onFiltersChange={setFilters}

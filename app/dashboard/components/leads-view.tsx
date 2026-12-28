@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { AlertCircle, CheckSquare, Download, FilterX, LayoutGrid, List, Loader2, SlidersHorizontal, X } from "lucide-react";
+import { CheckSquare, Download, FilterX, LayoutGrid, List, Loader2, SlidersHorizontal, X } from "lucide-react";
 
 import { useBusinesses } from "@/lib/hooks/use-businesses";
 import { buildBusinessQuery } from "@/lib/utils";
@@ -55,7 +55,7 @@ export function LeadsView({
       if (filters.minRating > 0 && (business.rating ?? 0) < filters.minRating) return false;
       const hasWebsite = Boolean(business.website);
       const hasEmail = Boolean(business.email);
-      const hasPhone = Boolean(business.phone);
+      const hasPhone = Boolean(business.phone?.trim());
       if (filters.hasWebsite && !hasWebsite) return false;
       if (filters.withoutWebsite && hasWebsite) return false;
       if (filters.hasEmail && !hasEmail) return false;
@@ -91,14 +91,14 @@ export function LeadsView({
   useEffect(() => onCategoriesChange(categoryOptions), [categoryOptions, onCategoriesChange]);
   useEffect(() => onFilteredBusinessesChange(filteredData), [filteredData, onFilteredBusinessesChange]);
 
-  // Don't leave hidden rows selected for export after a filter changes.
-  useEffect(() => {
+  // Reconcile before rendering the export count so hidden leads never appear selected.
+  if (selectedIds.size) {
     const visibleIds = new Set(filteredData.map((business) => business.id));
-    setSelectedIds((previous) => {
-      const next = new Set(Array.from(previous).filter((id) => visibleIds.has(id)));
-      return next.size === previous.size ? previous : next;
-    });
-  }, [filteredData]);
+    const visibleSelection = Array.from(selectedIds).filter((id) => visibleIds.has(id));
+    if (visibleSelection.length !== selectedIds.size) {
+      setSelectedIds(new Set(visibleSelection));
+    }
+  }
 
   const hasActiveFilters =
     Boolean(filters.city) || filters.minRating > 0 || filters.niches.length > 0 || filters.hasWebsite || filters.hasEmail || Boolean(filters.withoutWebsite || filters.withoutEmail || filters.hasPhone || filters.withoutPhone);
@@ -163,9 +163,9 @@ export function LeadsView({
 
   return (
     <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col">
-      <div className="border-b border-border/70 px-3 py-3 sm:px-4 sm:py-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex min-w-0 items-center gap-2">
+      <div className="lead-toolbar border-b border-border/70 px-3 py-3 sm:px-4 sm:py-3.5">
+        <div className="lead-toolbar-top flex flex-wrap items-center justify-between gap-2.5">
+          <div className="lead-list-title flex min-w-0 items-center gap-2">
             <h2 className="font-display text-base font-semibold tracking-tight sm:text-lg">Your leads</h2>
             {!isInitialLoad && (!error || data.length > 0) && (
               <span className="rounded-full border border-border bg-white/[.035] px-2 py-0.5 text-[10px] tabular-nums text-muted-foreground sm:text-xs">
@@ -174,23 +174,23 @@ export function LeadsView({
             )}
           </div>
 
-          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+          <div className="lead-tools flex min-w-0 items-center gap-1.5 sm:gap-2">
             <motion.button
               type="button"
               onClick={onOpenFilters}
-              whileHover={reduceMotion ? undefined : { y: -2, boxShadow: "0 8px 28px rgba(139,92,246,.16)" }}
+              whileHover={reduceMotion ? undefined : { y: -2, boxShadow: "0 8px 28px rgba(181,212,255,.16)" }}
               whileTap={reduceMotion ? undefined : { scale: .94 }}
               transition={{ type: "spring", stiffness: 420, damping: 24 }}
               className={`relative inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-accent-violet ${hasActiveFilters ? "border-accent-violet/40 bg-accent-violet/10 text-accent-violet" : "border-border bg-white/[.035] text-foreground hover:border-accent-violet/30"}`}
               aria-label={`Open filters${activeFilterCount ? `, ${activeFilterCount} active` : ""}`}
             >
-              <SlidersHorizontal className="size-3.5" /> Filters
+              <SlidersHorizontal className="size-3.5" /> <span>Filters</span>
               {activeFilterCount > 0 && (
                 <motion.span key={activeFilterCount} initial={reduceMotion ? false : { scale: .4 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 520, damping: 20 }} className="rounded-full bg-accent-violet/20 px-1.5 text-[10px] tabular-nums">{activeFilterCount}</motion.span>
               )}
             </motion.button>
 
-            <div className="relative flex items-center gap-0.5 rounded-lg border border-border bg-white/[.025] p-1">
+            <div className="lead-switch relative flex items-center gap-0.5 rounded-lg border border-border bg-white/[.025] p-1">
               {(["grid", "table"] as const).map((mode) => (
                 <motion.button
                   key={mode}
@@ -203,19 +203,19 @@ export function LeadsView({
                 >
                   {viewMode === mode && <motion.span layoutId="dashboard-view-indicator" transition={{ type: "spring", stiffness: 440, damping: 34 }} className="absolute inset-0 -z-10 rounded-md border border-white/10 bg-accent" />}
                   {mode === "grid" ? <LayoutGrid className="size-3.5" /> : <List className="size-3.5" />}
-                  <span className="hidden min-[390px]:inline">{mode === "grid" ? "Grid" : "Table"}</span>
+                  <span className="hidden min-[380px]:inline">{mode === "grid" ? "Grid" : "Table"}</span>
                 </motion.button>
               ))}
             </div>
           </div>
         </div>
 
-        <div className="mt-2.5 flex flex-wrap items-center gap-2">
+        <div data-selecting={selectionMode} className="lead-bulk mt-2.5 flex flex-wrap items-center gap-2">
           <motion.a
             href={filteredExportUrl}
             download
             title={hasActiveFilters ? "Export saved leads matching the selected filters" : "Export all saved leads"}
-            whileHover={reduceMotion ? undefined : { y: -2, borderColor: "rgba(139,92,246,.5)" }}
+            whileHover={reduceMotion ? undefined : { y: -2, borderColor: "rgba(181,212,255,.5)" }}
             whileTap={reduceMotion ? undefined : { scale: .96 }}
             className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-2.5 text-[11px] text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent-violet sm:text-xs"
           ><Download className="size-3.5" /> {hasActiveFilters ? "Export matching" : "Export all"}</motion.a>
@@ -249,10 +249,10 @@ export function LeadsView({
           animate={{ opacity: 1, height: "auto", y: 0 }}
           exit={reduceMotion ? undefined : { opacity: 0, height: 0, y: -6 }}
           transition={reduceMotion ? { duration: 0 } : { type: "spring", stiffness: 300, damping: 27 }}
-          className="flex flex-col gap-2 overflow-hidden border-b border-border/70 px-3 py-2.5 sm:flex-row sm:items-start sm:justify-between sm:px-4">
+          className="lead-chip-list flex flex-col gap-2 overflow-hidden border-b border-border/70 px-3 py-2.5 sm:flex-row sm:items-start sm:justify-between sm:px-4">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="mr-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Active filters</span>
+              <span className="sr-only sm:not-sr-only sm:mr-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Active filters</span>
               {activeChips.map((chip) => (
                 <motion.span key={chip.key} layout initial={reduceMotion ? false : { opacity: 0, scale: .8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: .8 }} className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-accent-violet/25 bg-accent-violet/10 py-1 pl-2.5 pr-1.5 text-[11px] text-foreground">
                   <span className="max-w-44 truncate">{chip.label}</span>
@@ -274,7 +274,7 @@ export function LeadsView({
               Filters apply instantly to the {data.length} leads loaded so far. They never start a scrape.
             </p>
           </div>
-          <span className="shrink-0 rounded-lg bg-white/[0.035] px-2.5 py-1.5 text-xs tabular-nums text-muted-foreground">
+          <span className="hidden sm:inline-block shrink-0 rounded-lg bg-white/[0.035] px-2.5 py-1.5 text-xs tabular-nums text-muted-foreground">
             {filteredData.length} matching
           </span>
         </motion.div>

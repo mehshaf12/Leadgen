@@ -14,11 +14,13 @@ export default auth((request) => {
 
   if (isProtectedPage && !isAuthed) {
     const loginUrl = new URL("/login", request.nextUrl.origin);
+    if (request.nextUrl.searchParams.get("chat") === "1") loginUrl.searchParams.set("chat", "1");
     return NextResponse.redirect(loginUrl);
   }
 
   if (isAuthPage && isAuthed) {
     const dashboardUrl = new URL("/dashboard", request.nextUrl.origin);
+    if (request.nextUrl.searchParams.get("chat") === "1") dashboardUrl.searchParams.set("chat", "1");
     return NextResponse.redirect(dashboardUrl);
   }
 

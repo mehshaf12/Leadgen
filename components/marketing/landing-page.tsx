@@ -1,5 +1,6 @@
 "use client";
 
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useLiteLanding } from "./use-lite-landing";
 import { motion, useReducedMotion, useScroll, useSpring } from "framer-motion";
@@ -9,6 +10,10 @@ import WarpText from "@/components/ui/warp-text";
 import SceneBackground from "@/components/marketing/scene-background";
 import { NavBar } from "@/components/marketing/nav-bar";
 import { ProductMetrics, AgentShowcase, type PlatformMetrics } from "@/components/marketing/cinematic-agent";
+import { CityFinder, Dispatch, Echoes, Signature } from "./atlas-scenes";
+import { SearchBridge } from "./search-bridge";
+import { mountAtlas } from "./atlas-motion";
+import { SAMPLES } from "./sample-markets";
 import { DiscoveryWorkflow } from "@/components/marketing/discovery-workflow";
 import { UseCasesSection } from "@/components/marketing/use-cases-section";
 
@@ -31,32 +36,48 @@ function HomeScrollProgress() {
 
 export function LandingPage({ isAuthenticated = false, metrics = null }: LandingPageProps) {
   const reduced = useReducedMotion();
+  const [market, setMarket] = useState(0);
   const lite = useLiteLanding();
+  const [active, inspect] = useState(0);
+  const [records, setRecords] = useState(SAMPLES[0].records);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (root.current) return mountAtlas(root.current);
+  }, []);
+  function changeCity(index: number) {
+    setMarket(index);
+    inspect(0);
+    setRecords(SAMPLES[index].records);
+  }
   return (
     <>
       <HomeScrollProgress />
       <SceneBackground />
-      <div id="home" className="leadgen-landing midnight-marketing midnight-editorial relative z-10 min-h-full text-[#E9EFF2]">
+      <div id="home" ref={root} className="atlas leadgen-landing midnight-marketing midnight-editorial relative z-10 min-h-full text-[#F1F6FF]">
         <NavBar isAuthenticated={isAuthenticated} />
+        <SearchBridge isAuthenticated={isAuthenticated} />
         <Hero isAuthenticated={isAuthenticated} />
 
+        <CityFinder index={market} active={active} changeCity={changeCity} inspect={inspect} />
         <ProductMetrics metrics={metrics} />
 
-        <DiscoveryWorkflow />
-        <AgentShowcase isAuthenticated={isAuthenticated} />
+        <DiscoveryWorkflow sampleIndex={market} onMarket={changeCity} inspected={active} onShortlist={setRecords} />
+        <AgentShowcase key={"assistant-" + market} inspected={active} market={SAMPLES[market]} isAuthenticated={isAuthenticated} />
 
         <div className="midnight-use-cases"><UseCasesSection /></div>
 
-        <section id="cinematic-finale" className="midnight-final-section relative overflow-hidden border-y border-[#68899D]/25 px-4 py-12 sm:px-6 lg:py-28">
-          <div aria-hidden className="midnight-final-glow pointer-events-none absolute inset-0" />
-          <div className="midnight-final-panel relative mx-auto max-w-[1100px] border border-[#6E8D9F]/35 bg-[#0C2027]/85 px-4 py-8 text-center sm:px-10 sm:py-20">
+        <Dispatch market={SAMPLES[market]} records={records} />
+
+        <section id="cinematic-finale" className="atlas-end midnight-final-section relative overflow-hidden border-y border-[#8E9EB6]/25 px-4 py-12 sm:px-6 lg:py-28">
+          <Echoes />
+          <div className="midnight-final-panel relative mx-auto max-w-[1100px] px-4 py-8 text-center sm:px-10 sm:py-20">
             <motion.div initial={reduced || lite ? false : { opacity: 0, y: 35, filter: "blur(9px)" }} whileInView={{ opacity: 1, y: 0, filter: "blur(0px)" }} viewport={{ once: lite, amount: .15 }} transition={{ duration: 0.6 }}>
-              <h2 className="sr-only">Ready to fill your pipeline?</h2>
+              <h2 className="sr-only">Who will you call first?</h2>
               <div className="midnight-warp-stage relative mx-auto w-full max-w-[950px]">
                 <div aria-hidden="true" className="midnight-warp-aura pointer-events-none absolute inset-0" />
-                {lite ? <div aria-hidden="true" className="relative mx-auto flex min-h-[145px] max-w-full items-center justify-center font-display text-[clamp(2.2rem,8vw,4rem)] leading-tight text-[#ECF8FF]">Ready to fill your pipeline?</div> : <WarpText
-                  text="Ready to fill your pipeline?"
-                  color="#ECF8FF"
+                {lite ? <div aria-hidden="true" className="relative mx-auto flex min-h-[145px] max-w-full items-center justify-center font-display text-[clamp(2.2rem,8vw,4rem)] leading-tight text-[#F1F6FF]">Who will you call first?</div> : <WarpText
+                  text="Who will you call first?"
+                  color="#F1F6FF"
                   fontFamily="var(--font-display), Georgia, serif"
                   fontWeight={400}
                   fontSize="clamp(2.4rem, 6.4vw, 6.4rem)"
@@ -71,20 +92,21 @@ export function LandingPage({ isAuthenticated = false, metrics = null }: Landing
                   style={{ width: "100%", height: "clamp(145px, 21vw, 245px)", minHeight: "145px" }}
                 />}
               </div>
-              <p className="mx-auto mt-3 max-w-lg text-sm leading-7 text-[#ACB8BE] sm:text-base">Find businesses, review their contact details and export your shortlist.</p>
+              <p className="mx-auto mt-3 max-w-lg text-sm leading-7 text-[#ACBDD3] sm:text-base">Start with a city and the kind of business you want to reach.</p>
               <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
                 <motion.div whileHover={reduced ? undefined : { y: -3 }} whileTap={{ scale: 0.97 }}><Link href={isAuthenticated ? "/dashboard" : "/register"} className="midnight-primary-button inline-flex min-h-12 w-full items-center justify-center gap-3 px-7 text-sm font-semibold sm:w-auto">{isAuthenticated ? "Find businesses" : "Create your account"}<ArrowUpRight className="size-4" /></Link></motion.div>
-                <Link href="#hero-demo" className="inline-flex min-h-12 items-center gap-2 px-5 text-sm text-[#CCD8DE] underline-offset-4 transition-colors hover:text-[#91E9FF] hover:underline">Explore the interactive sample <ChevronRight className="size-4" /></Link>
+                <Link href="#explore" className="inline-flex min-h-12 items-center gap-2 px-5 text-sm text-[#D6E2F2] underline-offset-4 transition-colors hover:text-[#90E6FF] hover:underline">Try another city <ChevronRight className="size-4" /></Link>
               </div>
             </motion.div>
           </div>
         </section>
 
-        <footer className="bg-[#070E14]/75 px-4 py-7 sm:px-6">
-          <div className="mx-auto flex max-w-[1380px] flex-col items-center justify-between gap-4 border-t border-[#677F8E]/30 pt-6 text-center sm:flex-row sm:text-left">
-            <Link href="/" className="font-display text-2xl text-[#E9EFF2]">Lead<span className="text-[#91E9FF]">Gen</span></Link>
-            <p className="text-xs text-[#8FA0AA]">© {new Date().getFullYear()} LeadGen.</p>
-            <Link href="#home" className="group inline-flex items-center gap-2 text-xs text-[#BACCD5] transition-colors hover:text-[#91E9FF]">Back to top <ArrowUpRight className="size-3.5 transition-transform group-hover:-translate-y-1 group-hover:translate-x-1" /></Link>
+        <footer className="atlas-foot">
+          <Signature />
+          <div className="mx-auto flex max-w-[1380px] flex-col items-center justify-between gap-4 border-t border-[#435875]/30 pt-6 text-center sm:flex-row sm:text-left">
+            <Link href="/about">About developer</Link>
+            <p className="text-xs text-[#ACBDD3]">© {new Date().getFullYear()} LeadGen.</p>
+            <Link href="#home" className="group inline-flex items-center gap-2 text-xs text-[#D6E2F2] transition-colors hover:text-[#90E6FF]">Back to top <ArrowUpRight className="size-3.5 transition-transform group-hover:-translate-y-1 group-hover:translate-x-1" /></Link>
           </div>
         </footer>
       </div>

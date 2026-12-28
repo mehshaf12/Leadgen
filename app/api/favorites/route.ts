@@ -5,7 +5,7 @@ import { chatAccess, ChatAccessError } from "@/lib/chat/access";
 import { readLimitedJson, RequestSecurityError } from "@/lib/security/requests";
 import { enforceSecurityRateLimit, SecurityRateLimitError } from "@/lib/security/rate-limit";
 
-const toggleSchema = z.object({ businessId: z.string().cuid() }).strict();
+const toggleSchema = z.object({ businessId: z.string().cuid(), favorited: z.boolean().optional() }).strict();
 const noStore = { "Cache-Control": "private, no-store" };
 
 /** Tenant and user are always taken from the current verified server-side session. */
@@ -33,14 +33,17 @@ export async function POST(request: NextRequest) {
     await enforceSecurityRateLimit("favorite-toggle", userId, 40, 60_000);
     const parsed = toggleSchema.safeParse(await readLimitedJson(request, 2048));
     if (!parsed.success) return NextResponse.json({ error: "Invalid business ID" }, { status: 400 });
-    const { businessId } = parsed.data;
+    const { businessId, favorited } = parsed.data;
     const owner = await prisma.business.findFirst({
       where: { id: businessId, organizationId }, select: { id: true },
     });
     if (!owner) return NextResponse.json({ error: "Business not found" }, { status: 404 });
-    const existing = await prisma.favorite.findUnique({ where: { userId_businessId: { userId, businessId } } });
-    if (existing) {
-      await prisma.favorite.deleteMany({ where: { id: existing.id, userId, business: { organizationId } } });
+    // Older installed clients post just an ID. New clients explicitly set the desired state.
+    const save = favorited ?? !(await prisma.favorite.findUnique({
+      where: { userId_businessId: { userId, businessId } }, select: { id: true },
+    }));
+    if (!save) {
+      await prisma.favorite.deleteMany({ where: { businessId, userId, business: { organizationId } } });
       return NextResponse.json({ favorited: false }, { headers: noStore });
     }
     try {

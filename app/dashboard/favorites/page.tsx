@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { Download, ListChecks, Star, X } from "lucide-react";
 
+import { useFavoriteStore } from "@/components/ui/favorite-button";
 import { Button } from "@/components/ui/button";
 import { BusinessGrid } from "../components/business-grid";
 import { BusinessDrawer } from "../components/business-drawer";
@@ -89,7 +90,12 @@ function downloadCsv(rows: BusinessDTO[], label: string) {
 /* -------------------------------------------------------------------------- */
 
 export default function FavoritesPage() {
-  const [data, setData] = useState<BusinessDTO[]>([]);
+  const store = useFavoriteStore();
+  const [records, setData] = useState<BusinessDTO[]>([]);
+  const [removed, setRemoved] = useState<string | null>(null);
+  const [reload, setReload] = useState(0);
+  const data = records.filter(row => store.saved(row.id, true));
+  const undo = records.find(row => row.id === removed && !store.saved(row.id, true));
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedBusiness, setSelectedBusiness] = useState<BusinessDTO | null>(null);
@@ -121,7 +127,20 @@ export default function FavoritesPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [reload]);
+
+  useEffect(() => store.onSettled((id, saved) => {
+    if (saved && !records.some(row => row.id === id)) setReload(n => n + 1);
+    if (!saved) {
+      setSelectedIds(prev => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
+    }
+    setRemoved(saved ? null : id);
+    setData(rows => rows.slice());
+  }), [store, records]);
 
   function handleRowClick(business: BusinessDTO) {
     setSelectedBusiness(business);
@@ -215,6 +234,10 @@ export default function FavoritesPage() {
         </div>
       </motion.div>
 
+      {undo && <div className="favorite-undo" role="status">
+        <span>Removed {undo.name} from favorites.</span>
+        <button type="button" onClick={() => store.set(undo.id, false, true)}>Undo</button>
+      </div>}
       {noData ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 text-muted-foreground">
           <div className="flex size-10 items-center justify-center rounded-full bg-accent">
@@ -224,33 +247,17 @@ export default function FavoritesPage() {
           <p className="text-xs">Tap the star on any lead to save it here.</p>
         </div>
       ) : (
-      
-<BusinessGrid
-  data={data}
-  isLoading={isLoading}
-  isInitialLoad={isLoading && data.length === 0}
-  error={error}
-  onRowClick={handleRowClick}
-  sentinelRef={sentinelRef}
-  selectionMode={selectionMode}
-  selectedIds={selectedIds}
-  onToggleSelect={toggleSelect}
-  onFavoriteChange={(businessId, isFavorited) => {
-    if (!isFavorited) {
-      setData((current) =>
-        current.filter((business) => business.id !== businessId)
-      );
-
-      setSelectedIds((current) => {
-        const next = new Set(current);
-        next.delete(businessId);
-        return next;
-      });
-    }
-  }}
-/>
-
-
+        <BusinessGrid
+          data={data}
+          isLoading={isLoading}
+          isInitialLoad={isLoading && data.length === 0}
+          error={error}
+          onRowClick={handleRowClick}
+          sentinelRef={sentinelRef}
+          selectionMode={selectionMode}
+          selectedIds={selectedIds}
+          onToggleSelect={toggleSelect}
+        />
       )}
 
       <BusinessDrawer

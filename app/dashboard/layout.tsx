@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 
+import { FavoriteProvider } from "@/components/ui/favorite-button";
 import { auth } from "@/auth";
 import { NavBar } from "@/components/marketing/nav-bar";
 import { ChatWidget } from "@/components/chat/ChatWidget";
@@ -21,9 +22,11 @@ export default async function DashboardLayout({
       <GradientMesh className="opacity-40" />
       <NavBar isAuthenticated user={session.user} />
 
-      <div className="relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden pt-[72px] sm:pt-[76px]">
-        <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">{children}</div>
-      </div>
+      <FavoriteProvider key={session.user.id}>
+        <div className="relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden pt-[72px] sm:pt-[76px]">
+          <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">{children}</div>
+        </div>
+      </FavoriteProvider>
       <ChatWidget />
     </div>
   );

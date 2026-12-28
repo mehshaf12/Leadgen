@@ -33,8 +33,8 @@ interface InsightsData {
   categoryBreakdown: { category: string; count: number }[];
 }
 
-const CHART_VIOLET = "#a78bfa";
-const CHART_CYAN = "#67e8f9";
+const CHART_VIOLET = "#58D4FF";
+const CHART_CYAN = "#90E6FF";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 
@@ -67,7 +67,7 @@ function ChartTooltip({
   if (!active || !payload?.length) return null;
 
   return (
-    <div className="min-w-[150px] rounded-xl border border-white/10 bg-[#0b0b14]/95 px-3.5 py-3 shadow-2xl shadow-black/30 backdrop-blur-xl">
+    <div className="min-w-[150px] rounded-xl border border-white/10 bg-[#040916]/95 px-3.5 py-3 shadow-2xl shadow-black/30 backdrop-blur-xl">
       <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.12em] text-white/45">
         {kind === "date" && label ? formatDate(label, true) : label}
       </p>
@@ -397,7 +397,7 @@ export default function InsightsPage() {
                       width={34}
                     />
                     <Tooltip
-                      cursor={{ stroke: "rgba(167,139,250,0.25)", strokeDasharray: "4 4" }}
+                      cursor={{ stroke: "rgba(181,212,255,0.25)", strokeDasharray: "4 4" }}
                       content={<ChartTooltip kind="date" />}
                     />
                     <Area
@@ -407,7 +407,7 @@ export default function InsightsPage() {
                       stroke={CHART_VIOLET}
                       strokeWidth={2.5}
                       fill="url(#insights-leads-fill)"
-                      activeDot={{ r: 5, fill: CHART_VIOLET, stroke: "#171323", strokeWidth: 3 }}
+                      activeDot={{ r: 5, fill: CHART_VIOLET, stroke: "#0C1728", strokeWidth: 3 }}
                       dot={false}
                     />
                   </AreaChart>
@@ -460,7 +460,7 @@ export default function InsightsPage() {
                       tickFormatter={(value: string) => value.length > 17 ? `${value.slice(0, 16)}…` : value}
                     />
                     <Tooltip
-                      cursor={{ fill: "rgba(103,232,249,0.05)" }}
+                      cursor={{ fill: "rgba(88,212,255,0.05)" }}
                       content={<ChartTooltip kind="category" />}
                     />
                     <Bar dataKey="count" name="Businesses" fill={CHART_CYAN} radius={[0, 5, 5, 0]} maxBarSize={22} />

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Brief } from "@/lib/chat/opener";
 
 export const filtersSchema = z.object({
   city: z.string().trim().min(1).max(90).nullable().optional(),
@@ -16,7 +17,13 @@ export type State = {
   offerScrape?: boolean;
   proposalId?: string;
   lastResultIds?: string[];
+  lastOpener?: Brief & { businessId: string; text: string };
+  choosingOpener?: Brief & { names?: string[] };
 };
+const briefSchema = z.object({
+  channel: z.enum(["WhatsApp", "Call", "Email"]), tone: z.enum(["Friendly","Direct","Formal"]),
+  language: z.enum(["English","Roman Urdu","Urdu"]), offer: z.string().max(180),
+});
 export const stateSchema: z.ZodType<State> = z.object({
   pending: z.enum(["city", "scrapeKeyword", "scrapeLocation", "scrapeCount"]).nullable().optional(),
   action: z.enum(["search", "prioritize", "favorites", "scrape"]).nullable().optional(),
@@ -24,16 +31,19 @@ export const stateSchema: z.ZodType<State> = z.object({
   scrape: z.object({keyword:z.string().max(120).optional(),location:z.string().max(120).optional(),count:z.number().int().min(1).max(10).optional()}).optional(),
   offerScrape: z.boolean().optional(),
   proposalId: z.string().cuid().optional(),
+  lastOpener: briefSchema.extend({businessId:z.string().max(100),text:z.string().max(900)}).optional(),
+  choosingOpener: briefSchema.extend({names:z.array(z.string().max(160)).max(5).optional()}).optional(),
   lastResultIds: z.array(z.string().max(100)).max(20).optional(),
 }).strict();
 
 export const actions = [
   "nav_dashboard", "nav_favorites", "nav_insights", "nav_account", "show_leads", "no_website",
-  "top_rated", "prioritize", "favorites", "usage", "stats", "choose_city", "prepare_scrape", "help"
+  "top_rated", "prioritize", "favorites", "usage", "stats", "choose_city", "prepare_scrape", "draft_opener", "help"
 ] as const;
 export const actionSchema = z.enum(actions);
 export const decisionSchema = z.object({
-  intent: z.enum(["usage", "search", "favorites", "stats", "prioritize", "navigate", "scrape", "help", "offtopic", "clarify", "cancel"]),
+  intent: z.enum(["usage", "search", "favorites", "stats", "prioritize", "navigate", "scrape", "help", "offtopic", "clarify", "cancel", "opener"]),
+  businessName: z.string().trim().max(120).nullable().optional(),
   filters: filtersSchema.default({}),
   additionalRead: z.enum(["usage", "stats", "favorites"]).nullable().optional(),
   destination: z.enum(["dashboard", "favorites", "insights", "account"]).nullable().optional(),
@@ -70,6 +80,7 @@ export function actionToDecision(action: z.infer<typeof actionSchema>): Decision
     case "stats": return {intent:"stats", filters:{}, askForCity:false,contextMode:"new"};
     case "choose_city": return {intent:"search", filters:{}, askForCity:true,contextMode:"new"};
     case "prepare_scrape": return {intent:"scrape", filters:{}, askForCity:false,contextMode:"new"};
+    case "draft_opener": return {intent:"opener", filters:{}, askForCity:false,contextMode:"refine"};
     case "help": return {intent:"help", filters:{}, askForCity:false,contextMode:"new"};
   }
 }

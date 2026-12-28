@@ -29,14 +29,14 @@ type Tone = "violet" | "cyan" | "amber" | "neutral";
 
 const toneClasses: Record<Tone, { icon: string; glow: string; accent: string }> = {
   violet: {
-    icon: "border-violet-400/20 bg-violet-400/10 text-violet-300",
-    glow: "from-violet-400/[0.10]",
-    accent: "bg-violet-300",
+    icon: "border-lime-400/20 bg-lime-400/10 text-lime-300",
+    glow: "from-lime-400/[0.10]",
+    accent: "bg-lime-300",
   },
   cyan: {
-    icon: "border-cyan-300/20 bg-cyan-300/10 text-cyan-200",
-    glow: "from-cyan-300/[0.09]",
-    accent: "bg-cyan-200",
+    icon: "border-lime-300/20 bg-lime-300/10 text-lime-200",
+    glow: "from-lime-300/[0.09]",
+    accent: "bg-lime-200",
   },
   amber: {
     icon: "border-amber-300/20 bg-amber-300/10 text-amber-200",

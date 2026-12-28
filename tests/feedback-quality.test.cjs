@@ -199,8 +199,50 @@ test('clipboard rejection is visibly reported without a false copied state',asyn
 });
 test('drawer preserves existing details and uses the actual safe website and dialable phone',()=>{
   const h=harness(), {safeExternalUrl}=websiteFixture();const {dialablePhone}=load('lib/lead-presentation.ts');
-  const {BusinessDrawer}=load(D+'business-drawer.tsx',componentModules(h,{'@/lib/security/urls':{safeExternalUrl},'@/lib/lead-presentation':{dialablePhone},'@/components/ui/sheet':proxyNames,'@/components/ui/badge':proxyNames,'@/components/ui/lead-image':proxyNames,'@/components/ui/map-preview':proxyNames,'@/components/ui/favorite-button':proxyNames,'./business-table':{statusVariant:{NEW:'secondary'}},'./lead-phone':{LeadPhone:'LeadPhone'},'./lead-website':{LeadWebsite:'LeadWebsite'},'./lead-copy':{LeadCopy:'LeadCopy'}}));
+  const {BusinessDrawer}=load(D+'business-drawer.tsx',componentModules(h,{'@/components/chat/opener-composer':{OpenerComposer:'OpenerComposer'},'@/lib/security/urls':{safeExternalUrl},'@/lib/lead-presentation':{dialablePhone},'@/components/ui/sheet':proxyNames,'@/components/ui/badge':proxyNames,'@/components/ui/lead-image':proxyNames,'@/components/ui/map-preview':proxyNames,'@/components/ui/favorite-button':proxyNames,'./business-table':{statusVariant:{NEW:'secondary'}},'./lead-phone':{LeadPhone:'LeadPhone'},'./lead-website':{LeadWebsite:'LeadWebsite'},'./lead-copy':{LeadCopy:'LeadCopy'}}));
   const business={id:'1',name:'Example Cafe',category:'Cafe',city:'Islamabad',country:'Pakistan',status:'NEW',website:'https://example.com/contact',phone:'+92 300 1234567',email:'hello@example.com',rating:4.3,reviewCount:15,address:'Example street',notes:'Existing note',enrichedContacts:[{id:'c1',fullName:'Example contact',seniority:'OWNER',confidence:.8,phone:null}]};let close=false;
-  const render=(b)=>h.render(()=>BusinessDrawer({business:b,open:true,onOpenChange:v=>{close=!v;}}));let tree=render(business);const str=textOf(tree);assert.match(str,/Example Cafe/);assert.match(str,/Existing note/);assert.match(str,/Example contact/);assert.match(str,/15\s+reviews/);assert.ok(str.indexOf('Contact information')<str.indexOf('Location'));assert.ok(nodes(tree,n=>n.type==='MapPreview').length);assert.ok(nodes(tree,n=>n.type==='a'&&n.props.href==='tel:+923001234567').length);assert.ok(nodes(tree,n=>n.type==='a'&&n.props.href==='https://example.com/contact').length);assert.ok(nodes(tree,n=>n.type==='LeadWebsite'&&n.props.website===business.website).length);find(tree,n=>n.props?.['aria-label']==='Close panel').props.onClick();assert.equal(close,true);
+  const render=(b)=>h.render(()=>BusinessDrawer({business:b,open:true,onOpenChange:v=>{close=!v;}}));let tree=render(business);const str=textOf(tree);assert.match(str,/Example Cafe/);assert.equal(find(tree,n=>n.type==='OpenerComposer').props.lead.id,business.id);assert.match(str,/Existing note/);assert.match(str,/Example contact/);assert.match(str,/15\s+reviews/);assert.ok(str.indexOf('Contact information')<str.indexOf('Location'));assert.ok(nodes(tree,n=>n.type==='MapPreview').length);assert.ok(nodes(tree,n=>n.type==='a'&&n.props.href==='tel:+923001234567').length);assert.ok(nodes(tree,n=>n.type==='a'&&n.props.href==='https://example.com/contact').length);assert.ok(nodes(tree,n=>n.type==='LeadWebsite'&&n.props.website===business.website).length);find(tree,n=>n.props?.['aria-label']==='Close panel').props.onClick();assert.equal(close,true);
   tree=render({...business,phone:'bad phone',website:'javascript:alert(1)',email:null});assert.equal(nodes(tree,n=>n.type==='a'&&/^(javascript:|tel:)/.test(n.props.href)).length,0);assert.match(textOf(tree),/Email address not listed/);assert.equal(nodes(tree,n=>n.type==='LeadCopy'&&n.props.label==='website URL').length,0);
 });
+
+test("Phone coverage follows loaded matches and ignores blanks, nulls and legacy email counts",()=>{
+  const h=harness();
+  const {StatsOverview}=load(D+"stats-overview.tsx",componentModules(h,{
+    "@/components/ui/animated-number":{AnimatedNumber:"Value"},"@/components/ui/skeleton":{Skeleton:"Skeleton"}
+  }));
+  const stats={totalLeads:8,withWebsite:5,withEmail:0,withPhone:6,avgRating:4};
+  const render=filtered=>h.render(()=>StatsOverview({stats,isLoading:false,isFiltered:!!filtered,filteredBusinesses:filtered||[]}));
+  const percentage=tree=>nodes(tree,n=>n.type==="Value")[2].props.value;
+  assert.match(textOf(render()),/With phone/);
+  assert.doesNotMatch(textOf(render()),/With email/);
+  assert.equal(percentage(render()),75);
+  assert.equal(percentage(render([" ","0300 0000000",null].map(phone=>({phone,rating:null})))),33);
+  assert.equal(percentage(render([{phone:" 123 ",rating:4}])),100);
+  assert.match(textOf(render([])),/—/);
+});
+
+test("The editor uses the latest offer, copies manual edits, prevents double submissions and restores the previous version",async()=>{
+  const h=harness(),sent=[],copies=[];
+  const {OpenerComposer}=load("components/chat/opener-composer.tsx",componentModules(h,{
+    "@/lib/chat/opener":load("lib/chat/opener.ts")
+  }),{window:{setTimeout,clearTimeout},navigator:{clipboard:{writeText:async text=>copies.push(text)}},
+    fetch:async (url,opts)=>{
+      assert.equal(url,"/api/chat/opener"); const data=JSON.parse(opts.body);sent.push(data);
+      return response({draft:{...data,name:"Dental",source:"ai",text:"Draft "+sent.length}});
+    }});
+  const render=()=>h.render(()=>OpenerComposer({lead:{id:"one",name:"Dental"}}));
+  const click=label=>find(render(),n=>n.type==="button"&&textOf(n).includes(label)).props.onClick();
+  const field=tag=>find(render(),n=>n.type===tag).props;
+  click("Draft opener");
+  field("input").onChange({target:{value:"a patient booking page"}});
+  const write=find(render(),n=>n.type==="button"&&textOf(n).includes("Write opener")).props.onClick;
+  await Promise.all([write(),write()]);
+  assert.equal(sent.length,1);assert.equal(sent[0].offer,"a patient booking page");
+  field("textarea").onChange({target:{value:"My edit"}});
+  await click("Copy opener");assert.deepEqual(copies,["My edit"]);
+  await click("Try another");assert.equal(sent[1].previous,"My edit");
+  assert.equal(field("textarea").value,"Draft 2");
+  click("Switch to previous version");assert.equal(field("textarea").value,"My edit");
+  h.cleanup();
+});
+

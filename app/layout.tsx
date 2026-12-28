@@ -3,6 +3,13 @@ import { PwaRuntime } from "@/components/pwa/pwa-runtime";
 import { Inter_Tight, Space_Grotesk, Syne } from "next/font/google";
 import localFont from "next/font/local";
 import "./globals.css";
+import "./market.css";
+import "./graphite.css";
+import "./atlas.css";
+import "./coastal.css";
+import "./openers.css";
+import "./racing.css";
+import "./folio.css";
 
 // Body font. Inter Tight keeps the same --font-inter variable name,
 // so nothing else in the app needs to change.
@@ -42,7 +49,7 @@ export const metadata: Metadata = {
   icons: { apple: [{ url: "/pwa/apple-touch-icon.png", sizes: "180x180", type: "image/png" }] },
 };
 
-export const viewport: Viewport = { themeColor: "#0b101c" };
+export const viewport: Viewport = { themeColor: "#070E1C" };
 
 export default function RootLayout({
   children,

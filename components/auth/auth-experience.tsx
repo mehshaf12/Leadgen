@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { ArrowLeft, ArrowRight, Eye, EyeOff, Loader2, Radar } from "lucide-react";
 import { GoogleButton } from "@/components/auth/google-button";
+import { CHAT_URL } from "@/lib/chat/navigation";
 import styles from "./auth-experience.module.css";
 
 const AUTH_ERRORS: Record<string, string> = {
@@ -41,47 +42,47 @@ function OrbitalArtwork() {
       <svg className={styles.instrument} viewBox="0 0 600 600" fill="none" xmlns="http://www.w3.org/2000/svg">
         <defs>
           <radialGradient id="lg-auth-core">
-            <stop offset="0" stopColor="#123751" stopOpacity=".9" />
-            <stop offset=".58" stopColor="#0a1d31" stopOpacity=".9" />
-            <stop offset="1" stopColor="#07111d" stopOpacity=".1" />
+            <stop offset="0" stopColor="#1A3353" stopOpacity=".9" />
+            <stop offset=".58" stopColor="#0C1728" stopOpacity=".9" />
+            <stop offset="1" stopColor="#070E1C" stopOpacity=".1" />
           </radialGradient>
           <linearGradient id="lg-auth-arc" x1="70" y1="90" x2="525" y2="520" gradientUnits="userSpaceOnUse">
-            <stop stopColor="#9ef1ff" /><stop offset=".46" stopColor="#318bff" /><stop offset="1" stopColor="#8078ff" />
+            <stop stopColor="#58D4FF" /><stop offset=".46" stopColor="#58D4FF" /><stop offset="1" stopColor="#58D4FF" />
           </linearGradient>
           <linearGradient id="lg-auth-scan" x1="300" y1="300" x2="300" y2="76" gradientUnits="userSpaceOnUse">
-            <stop stopColor="#70dfff" stopOpacity="0" /><stop offset="1" stopColor="#70dfff" stopOpacity=".32" />
+            <stop stopColor="#90E6FF" stopOpacity="0" /><stop offset="1" stopColor="#90E6FF" stopOpacity=".32" />
           </linearGradient>
-          <radialGradient id="lg-auth-halo"><stop stopColor="#42baff" stopOpacity=".17"/><stop offset="1" stopColor="#42baff" stopOpacity="0"/></radialGradient>
+          <radialGradient id="lg-auth-halo"><stop stopColor="#90E6FF" stopOpacity=".17"/><stop offset="1" stopColor="#90E6FF" stopOpacity="0"/></radialGradient>
         </defs>
         <circle cx="300" cy="300" r="295" fill="url(#lg-auth-halo)" />
         <g className={styles.aperture}>
-          <circle cx="300" cy="300" r="224" fill="url(#lg-auth-core)" stroke="#355b76" strokeOpacity=".65" />
-          {[76, 116, 154, 190, 252].map((r) => <circle key={r} cx="300" cy="300" r={r} stroke="#6babc5" strokeOpacity=".17" strokeDasharray={r === 252 ? "2 8" : undefined} />)}
-          {particles.map((p, i) => <circle key={i} cx={p.x} cy={p.y} r={p.r} fill={i % 5 === 0 ? "#a7e9ff" : "#4b9bd0"} opacity={p.opacity} />)}
+          <circle cx="300" cy="300" r="224" fill="url(#lg-auth-core)" stroke="#435875" strokeOpacity=".65" />
+          {[76, 116, 154, 190, 252].map((r) => <circle key={r} cx="300" cy="300" r={r} stroke="#58D4FF" strokeOpacity=".17" strokeDasharray={r === 252 ? "2 8" : undefined} />)}
+          {particles.map((p, i) => <circle key={i} cx={p.x} cy={p.y} r={p.r} fill={i % 5 === 0 ? "#58D4FF" : "#58D4FF"} opacity={p.opacity} />)}
           <g className={styles.scan}>
             <path d="M300 300 L300 76 A224 224 0 0 1 412 106 Z" fill="url(#lg-auth-scan)" />
-            <path d="M300 300V76" stroke="#aff6ff" strokeWidth="1.2" opacity=".85" />
-            <circle cx="300" cy="76" r="3.5" fill="#e3faff" />
+            <path d="M300 300V76" stroke="#58D4FF" strokeWidth="1.2" opacity=".85" />
+            <circle cx="300" cy="76" r="3.5" fill="#F1F6FF" />
           </g>
           <g className={styles.outerOrbit}>
             <circle cx="300" cy="300" r="224" stroke="url(#lg-auth-arc)" strokeWidth="2.2" strokeDasharray="235 85 65 360 230 432" strokeLinecap="round" />
-            <circle cx="300" cy="300" r="233" stroke="#4bb9ff" strokeOpacity=".44" strokeDasharray="68 664 140 592" />
-            <circle cx="300" cy="76" r="5" fill="#b9f4ff" />
-            <circle cx="524" cy="300" r="3" fill="#79b9ff" />
+            <circle cx="300" cy="300" r="233" stroke="#90E6FF" strokeOpacity=".44" strokeDasharray="68 664 140 592" />
+            <circle cx="300" cy="76" r="5" fill="#58D4FF" />
+            <circle cx="524" cy="300" r="3" fill="#90E6FF" />
           </g>
           <g className={styles.innerOrbit}>
-            <circle cx="300" cy="300" r="102" stroke="#6bdcff" strokeOpacity=".8" strokeDasharray="108 44 80 409" strokeWidth="1.5" />
-            <circle cx="300" cy="198" r="4" fill="#c8f7ff" />
+            <circle cx="300" cy="300" r="102" stroke="#90E6FF" strokeOpacity=".8" strokeDasharray="108 44 80 409" strokeWidth="1.5" />
+            <circle cx="300" cy="198" r="4" fill="#F1F6FF" />
           </g>
-          <circle cx="300" cy="300" r="63" stroke="#7fc8e8" strokeOpacity=".55" fill="#091b2d" />
-          <g className={styles.coreMark} stroke="#a9efff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="300" cy="300" r="63" stroke="#90E6FF" strokeOpacity=".55" fill="#0C1728" />
+          <g className={styles.coreMark} stroke="#58D4FF" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
             <path d="M300 267a33 33 0 1 0 33 33M300 281a19 19 0 1 0 19 19M300 300l34-34" />
-            <circle cx="300" cy="300" r="3.5" fill="#a9efff" stroke="none" />
+            <circle cx="300" cy="300" r="3.5" fill="#58D4FF" stroke="none" />
             <path d="M326 266h8v8" />
           </g>
-          <g stroke="#7dacc5" strokeOpacity=".7" className={styles.traces}>
+          <g stroke="#58D4FF" strokeOpacity=".7" className={styles.traces}>
             <path d="M60 172h70l49 49M540 428h-70l-49-49M83 466v42h42M517 134V92h-42M300 30v19M300 551v19M30 300h19M551 300h19" />
-            <circle cx="179" cy="221" r="3" fill="#b5efff" /><circle cx="421" cy="379" r="3" fill="#b5efff" />
+            <circle cx="179" cy="221" r="3" fill="#58D4FF" /><circle cx="421" cy="379" r="3" fill="#58D4FF" />
           </g>
         </g>
       </svg>
@@ -90,7 +91,7 @@ function OrbitalArtwork() {
   );
 }
 
-export default function AuthExperience({ mode }: { mode: "login" | "register" }) {
+export default function AuthExperience({ mode, openChat = false }: { mode: "login" | "register"; openChat?: boolean }) {
   const isLogin = mode === "login";
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -195,7 +196,7 @@ export default function AuthExperience({ mode }: { mode: "login" | "register" })
         return;
       }
       if (justCreated) { window.location.assign("/dashboard"); return; }
-      router.push("/dashboard");
+      router.push(openChat ? CHAT_URL : "/dashboard");
       router.refresh();
     } catch {
       setNotice("");
@@ -238,7 +239,7 @@ export default function AuthExperience({ mode }: { mode: "login" | "register" })
             {error && <p className={styles.error} role="alert">{error}</p>}
             {accountCreated && notice && <p role="status" className={styles.otpNotice}>{notice}</p>}
             {!verifying && <><div className={styles.googleWrap}>
-              <GoogleButton label={isLogin ? "Sign in with Google" : "Sign up with Google"} />
+              <GoogleButton openChat={openChat} label={isLogin ? "Sign in with Google" : "Sign up with Google"} />
             </div>
             <div className={styles.credentialDivider}><span /> or use email <span /></div></>}
             <form onSubmit={handleSubmit} className={styles.legacyForm}>
@@ -264,7 +265,7 @@ export default function AuthExperience({ mode }: { mode: "login" | "register" })
               </>}
               <button type="submit" disabled={isSubmitting || (verifying && code.length !== 6)} className={styles.submit}>{isSubmitting ? <><Loader2 size={17} className={styles.spinner} /> Please wait…</> : <>{isLogin || accountCreated ? "Sign in" : verifying ? "Verify code" : "Send verification code"} <ArrowRight size={17} /></>}</button>
             </form>
-            <p className={styles.switchMode}>{isLogin ? "New to LeadGen?" : "Already have an account?"} <Link href={isLogin ? "/register" : "/login"}>{isLogin ? "Create an account" : "Sign in"} <ArrowRight size={14} aria-hidden="true" /></Link></p>
+            <p className={styles.switchMode}>{isLogin ? "New to LeadGen?" : "Already have an account?"} <Link href={(isLogin ? "/register" : "/login") + (openChat ? "?chat=1" : "")}>{isLogin ? "Create an account" : "Sign in"} <ArrowRight size={14} aria-hidden="true" /></Link></p>
           </div>
         </section>
       </div>

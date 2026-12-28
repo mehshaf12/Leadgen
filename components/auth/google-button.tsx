@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { signIn } from "next-auth/react";
+import { CHAT_URL } from "@/lib/chat/navigation";
 
 import { Button } from "@/components/ui/button";
 
@@ -29,13 +30,13 @@ function GoogleLogo() {
   );
 }
 
-export function GoogleButton({ label = "Continue with Google" }: { label?: string }) {
+export function GoogleButton({ label = "Continue with Google", openChat = false }: { label?: string; openChat?: boolean }) {
   const [pending, setPending] = useState(false);
 
   async function handleClick() {
     setPending(true);
     try {
-      await signIn("google", { callbackUrl: "/dashboard" });
+      await signIn("google", { redirectTo: openChat ? CHAT_URL : "/dashboard" });
     } catch {
       setPending(false);
     }
