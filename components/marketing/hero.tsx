@@ -197,12 +197,8 @@ export default function Hero({
       </div>
       <div className="phone-intro">
         <h1>
-          Skip the directory <br />
-          hunting.
-          <span>
-            Jump straight to <br />
-            the pitch.
-          </span>
+          Find businesses{" "}
+          <span>worth calling.</span>
         </h1>
         <p>
           Find businesses by category and city, review contact details and
