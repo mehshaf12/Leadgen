@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
-import { Lock, Sparkles, CheckCircle2, AlertCircle } from "lucide-react";
+import { ChevronDown, Lock, Sparkles, CheckCircle2, AlertCircle } from "lucide-react";
 
 import { AiSearchBar } from "./ai-search-bar";
 import { NewScrapeForm, type ScrapePrefill, type ScrapeStatus } from "./new-scrape-form";
@@ -12,6 +12,8 @@ import type { RecentJobDTO } from "@/lib/types";
 import { searchJson } from "@/lib/search-client";
 
 interface ScrapeConsoleProps {
+  overviewOpen: boolean;
+  toggleOverview: () => void;
   onComplete: () => void;
   onActivityChange: () => void;
   refreshToken: number;
@@ -28,7 +30,7 @@ function SearchMethod({manual, select, pending = false}: {manual: boolean; selec
 }
 
 // Both forms stay mounted to preserve input and in-flight searches across mode changes.
-export function ScrapeConsole({ onComplete, onActivityChange, refreshToken, recentJobs }: ScrapeConsoleProps) {
+export function ScrapeConsole({ overviewOpen, toggleOverview, onComplete, onActivityChange, refreshToken, recentJobs }: ScrapeConsoleProps) {
   const [prefill, setPrefill] = useState<ScrapePrefill | null>(null);
   const [usage, setUsage] = useState<Usage | null>(null);
   const [usageError, setUsageError] = useState(false);
@@ -105,53 +107,61 @@ export function ScrapeConsole({ onComplete, onActivityChange, refreshToken, rece
   const searchBusy = phase === "submitting" || phase === "running";
 
   return (
-    <div className="coast-console relative flex flex-col gap-3 overflow-hidden rounded-lg border border-border bg-card p-3 sm:p-4">
-      {reached && usage && (
-        <div
-          role="status"
-          className="flex items-start gap-3 rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3"
-        >
-          <Lock className="mt-0.5 size-4 shrink-0 text-destructive" />
-          <div>
-            <p className="text-sm font-medium text-foreground">
-              You&apos;ve used all {usage.limit} leads on your account.
-            </p>
-            <p className="mt-0.5 text-xs leading-5 text-muted-foreground">
-              LeadGen is a student portfolio project, so each account has a fixed lead allowance.{" "}
-              <Link
-                href="/dashboard/account"
-                className="underline underline-offset-4 hover:text-foreground"
-              >
-                See your usage
-              </Link>
-            </p>
+    <div data-exhausted={reached && !searchBusy && !draft && !manualOpen && !aiPending} data-expanded={overviewOpen} className="coast-console relative flex flex-col gap-3 overflow-hidden rounded-lg border border-border bg-card p-3 sm:p-4">
+      <button type="button" className="workspace-overview" aria-expanded={overviewOpen}
+        aria-controls="usage-details recent-searches lead-stats search-tools" onClick={toggleOverview}>
+        <span className={reached ? "text-destructive" : ""} aria-live="polite">
+          {usageError ? "Check usage" : usage ? (reached ? "Lead limit reached" : usage.remaining + " leads left") : "Checking usage…"}
+        </span>
+        <span>Activity &amp; stats <ChevronDown size={15} aria-hidden /></span>
+      </button>
+      <div className="usage-details" id="usage-details">
+        {reached && usage && (
+          <div
+            role="status"
+            className="flex items-start gap-3 rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3"
+          >
+            <Lock className="mt-0.5 size-4 shrink-0 text-destructive" />
+            <div>
+              <p className="text-sm font-medium text-foreground">
+                You&apos;ve used all {usage.limit} leads on your account.
+              </p>
+              <p className="mt-0.5 text-xs leading-5 text-muted-foreground">
+                LeadGen is a student portfolio project, so each account has a fixed lead allowance.{" "}
+                <Link
+                  href="/dashboard/account"
+                  className="underline underline-offset-4 hover:text-foreground"
+                >
+                  See your usage
+                </Link>
+              </p>
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
-      <div className="relative space-y-1.5 text-xs" aria-live="polite">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="font-medium text-foreground">Lead allowance</span>
-          {usage ? <span className="font-medium tabular-nums text-foreground">{usage.used} / {usage.limit}</span> : <span className="text-muted-foreground">{usageError ? "Usage unavailable" : "Checking usage…"}</span>}
+        <div className="relative space-y-1.5 text-xs" aria-live="polite">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-medium text-foreground">Lead allowance</span>
+            {usage ? <span className="font-medium tabular-nums text-foreground">{usage.used} / {usage.limit}</span> : <span className="text-muted-foreground">{usageError ? "Usage unavailable" : "Checking usage…"}</span>}
+          </div>
+          {usage && <>
+            <div className="h-1.5 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-label="Leads usage (includes reserved leads)" aria-valuemin={0} aria-valuemax={100} aria-valuenow={usage.limit > 0 ? Math.min(100, Math.max(0, Math.round(usage.used / usage.limit * 100))) : 100} aria-valuetext={`${usage.used} of ${usage.limit} used or reserved`}>
+              <div className="h-full rounded-full transition-[width] motion-reduce:transition-none" style={{ width: `${usage.limit > 0 ? Math.min(100, Math.max(0, usage.used / usage.limit * 100)) : 100}%`, background: usage.reached ? "var(--destructive)" : usage.limit > 0 && usage.used / usage.limit >= .8 ? "#e3b36c" : "var(--gradient-signature)" }} />
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-muted-foreground">
+              <span>{usage.remaining} leads left{usageError ? " (last checked)" : ""}</span>
+              {usageLoading && !usageError && <span>Refreshing…</span>}
+            </div>
+          </>}
+          {usageError && <button type="button" onClick={refreshUsage} className="text-muted-foreground underline underline-offset-2">Usage unavailable · Retry</button>}
         </div>
-        {usage && <>
-          <div className="h-1.5 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-label="Leads usage (includes reserved leads)" aria-valuemin={0} aria-valuemax={100} aria-valuenow={usage.limit > 0 ? Math.min(100, Math.max(0, Math.round(usage.used / usage.limit * 100))) : 100} aria-valuetext={`${usage.used} of ${usage.limit} used or reserved`}>
-            <div className="h-full rounded-full transition-[width] motion-reduce:transition-none" style={{ width: `${usage.limit > 0 ? Math.min(100, Math.max(0, usage.used / usage.limit * 100)) : 100}%`, background: usage.reached ? "var(--destructive)" : usage.limit > 0 && usage.used / usage.limit >= .8 ? "#e3b36c" : "var(--gradient-signature)" }} />
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 text-muted-foreground">
-            <span>{usage.remaining} leads left{usageError ? " (last checked)" : ""}</span>
-            {usageLoading && !usageError && <span>Refreshing…</span>}
-          </div>
-        </>}
-        {usageError && <button type="button" onClick={refreshUsage} className="text-muted-foreground underline underline-offset-2">Usage unavailable · Retry</button>}
       </div>
-
       <div className="pointer-events-none absolute -right-16 -top-24 size-48 rounded-full bg-accent-violet/10 blur-[70px]" aria-hidden="true" />
-      <div className="coast-search-tools">
+      <div className="coast-search-tools" id="search-tools">
         <SearchMethod manual={manualOpen} select={setManualOpen} pending={aiPending} />
         <div id="leadgen-ai-search" hidden={manualOpen}>
           <AiSearchBar onParsed={setPrefill} disabled={searchBusy || reached} onPendingChange={setAiPending} />
-          <p className="coast-query-hint">Include a city and a business type. Running a search uses credits.</p>
+          <p className="coast-query-hint">Enter a city and business type. Searches use credits.</p>
         </div>
         <div id="leadgen-manual-search" hidden={!manualOpen}>
           {draft && !prefill && scrapeStatus.phase === "idle" && <p className="coast-draft-note">Draft from the demo · Review your search before using credits.</p>}
@@ -184,7 +194,7 @@ export function ScrapeConsole({ onComplete, onActivityChange, refreshToken, rece
         </div>
       </motion.div>}
 
-      <RecentActivity jobs={recentJobs} />
+      <div id="recent-searches"><RecentActivity jobs={recentJobs} /></div>
     </div>
   );
 }

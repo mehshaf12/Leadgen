@@ -42,7 +42,7 @@ const luxuryFont = Syne({
 });
 
 export const metadata: Metadata = {
-  title: "LeadGen — B2B Lead Generation & Enrichment",
+  title: "Leadgen",
   description:
     "Find, enrich, and manage B2B leads with automated discovery and contact enrichment.",
   appleWebApp: { capable: true, title: "LeadGen", statusBarStyle: "default" },

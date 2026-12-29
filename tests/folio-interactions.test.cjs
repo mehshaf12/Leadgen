@@ -359,3 +359,21 @@ test("chat links are consumed once and preserve the rest of the destination", ()
   window.removeEventListener(chat.OPEN_CHAT, handler);
   assert.equal(chat.requestChat(), false);
 });
+
+test("the globe hint waits for the last drag and recovers on cancellation", () => {
+  const h = fixture();
+  const hidden = () => h.area.classList.contains("globe-explored");
+  for (const release of ["pointerup", "pointercancel"]) {
+    h.area.fire("pointerdown");
+    h.area.fire("pointermove", { clientX: 36 });
+    h.advance(2000);
+    assert.equal(hidden(), true);
+    h.area.fire(release);
+    h.advance(1200);
+    assert.equal(hidden(), true);
+  }
+  h.advance(650);
+  assert.equal(hidden(), false);
+  h.unmount();
+  assert.equal(h.timers.size, 0);
+});

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { CheckSquare, Download, FilterX, LayoutGrid, List, Loader2, SlidersHorizontal, X } from "lucide-react";
+import { CheckSquare, Ellipsis, Download, FilterX, LayoutGrid, List, Loader2, SlidersHorizontal, X } from "lucide-react";
 
 import { useBusinesses } from "@/lib/hooks/use-businesses";
 import { buildBusinessQuery } from "@/lib/utils";
@@ -39,6 +39,7 @@ export function LeadsView({
   onOpenFilters,
   activeFilterCount,
 }: LeadsViewProps) {
+  const [toolsOpen, setToolsOpen] = useState(false);
   const [viewMode, setViewMode] = useState<ViewMode>("grid");
   const reduceMotion = useReducedMotion();
   const [selectionMode, setSelectionMode] = useState(false);
@@ -163,7 +164,7 @@ export function LeadsView({
 
   return (
     <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col">
-      <div className="lead-toolbar border-b border-border/70 px-3 py-3 sm:px-4 sm:py-3.5">
+      <div data-tools={toolsOpen} className="lead-toolbar border-b border-border/70 px-3 py-3 sm:px-4 sm:py-3.5">
         <div className="lead-toolbar-top flex flex-wrap items-center justify-between gap-2.5">
           <div className="lead-list-title flex min-w-0 items-center gap-2">
             <h2 className="font-display text-base font-semibold tracking-tight sm:text-lg">Your leads</h2>
@@ -190,7 +191,12 @@ export function LeadsView({
               )}
             </motion.button>
 
-            <div className="lead-switch relative flex items-center gap-0.5 rounded-lg border border-border bg-white/[.025] p-1">
+            <button type="button" className="lead-options" aria-label="Lead actions and view"
+              aria-controls="lead-view-mode lead-actions" aria-expanded={toolsOpen}
+              onClick={() => setToolsOpen(open => !open)}>
+              <Ellipsis size={19} aria-hidden />
+            </button>
+            <div id="lead-view-mode" className="lead-switch relative flex items-center gap-0.5 rounded-lg border border-border bg-white/[.025] p-1">
               {(["grid", "table"] as const).map((mode) => (
                 <motion.button
                   key={mode}
@@ -210,7 +216,7 @@ export function LeadsView({
           </div>
         </div>
 
-        <div data-selecting={selectionMode} className="lead-bulk mt-2.5 flex flex-wrap items-center gap-2">
+        <div id="lead-actions" data-selecting={selectionMode} className="lead-bulk mt-2.5 flex flex-wrap items-center gap-2">
           <motion.a
             href={filteredExportUrl}
             download

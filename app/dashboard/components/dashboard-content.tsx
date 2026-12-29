@@ -23,6 +23,7 @@ const DEFAULT_FILTERS: FilterState = {
 type CategoryOption = { category: string; count: number };
 
 export function DashboardContent() {
+  const [overviewOpen, setOverviewOpen] = useState(false);
   const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS);
   const [categories, setCategories] = useState<CategoryOption[]>([]);
   const [locations, setLocations] = useState<string[]>([]);
@@ -123,16 +124,17 @@ export function DashboardContent() {
               initial={reduceMotion ? false : { opacity: 0, y: 18, scale: .99 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               transition={{ type: "spring", stiffness: 170, damping: 23, delay: .06 }}
+              id="business-search" tabIndex={-1}
               aria-label="Find businesses"
             >
-              <ScrapeConsole onComplete={handleScrapeComplete} onActivityChange={refreshActivity} refreshToken={refreshToken} recentJobs={stats?.recentJobs ?? (statsLoading ? null : [])} />
+              <ScrapeConsole overviewOpen={overviewOpen} toggleOverview={() => setOverviewOpen(value => !value)} onComplete={handleScrapeComplete} onActivityChange={refreshActivity} refreshToken={refreshToken} recentJobs={stats?.recentJobs ?? (statsLoading ? null : [])} />
             </motion.section>
 
             <motion.div
               initial={reduceMotion ? false : { opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ type: "spring", stiffness: 190, damping: 25, delay: .12 }}
-              className="relative mt-3 sm:mt-4"
+              id="lead-stats" data-open={overviewOpen} className="relative mt-3 sm:mt-4"
             >
               <StatsOverview
                 stats={stats}

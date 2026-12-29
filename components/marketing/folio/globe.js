@@ -247,6 +247,16 @@ export function mountGlobe(topArea) {
     cardWidth = pin.offsetWidth;
     cardHeight = pin.offsetHeight;
   }
+  // Restart the idle period on each release or keyboard step. The city
+  // preview and the tour still suppress the hint while they are on screen.
+  let hintTimer;
+  function restoreHintAfterIdle() {
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(() => {
+      topArea.classList.remove("globe-explored");
+      wake();
+    }, 1800);
+  }
   function setFocus(n, explicit = false, tracking = false) {
     focus = n;
     age = 0;
@@ -255,6 +265,7 @@ export function mountGlobe(topArea) {
       rest = 16;
       introduce = false;
       topArea.classList.add("globe-explored");
+      restoreHintAfterIdle();
     }
     const [name, type] = cities[n];
     q("#city-name").textContent = name;
@@ -454,14 +465,14 @@ export function mountGlobe(topArea) {
     updateSize();
     wake();
   }
-  function peek() {
+  function peek(duration = 5200) {
     if (!phone.matches || !popupY) return;
     clearTimeout(tooltipTimer);
     topArea.classList.add("previewing");
     updateSize();
     tooltipTimer = setTimeout(() => {
       if (document.activeElement !== pin) closePreview();
-    }, 5200);
+    }, duration);
     wake();
   }
   listen(pin, "blur", closePreview);
@@ -567,6 +578,7 @@ export function mountGlobe(topArea) {
   });
   function end() {
     const old = drag;
+    if (old?.moved) restoreHintAfterIdle();
     drag = null;
     clearTimeout(tourTimer);
     if (!walk.hidden) exitTour();
@@ -653,6 +665,7 @@ export function mountGlobe(topArea) {
         return;
       }
       d.moved = manualView = true;
+      clearTimeout(hintTimer);
       introduce = false;
       topArea.classList.add("globe-explored");
       autoTip = false;
@@ -681,7 +694,7 @@ export function mountGlobe(topArea) {
       trackCity();
       if (phone.matches) {
         spinX = spinY = 0;
-        peek();
+        peek(2300);
       } else if (!paused && Math.hypot(spinX, spinY) > 0.08) free = 0.62;
       rest = 0;
       age = 0;
@@ -1164,6 +1177,7 @@ export function mountGlobe(topArea) {
     resize.disconnect();
     clearTimeout(tooltipTimer);
     clearTimeout(preload);
+    clearTimeout(hintTimer);
     topArea.classList.remove("globe-ready", "globe-explored", "pin-near-hint");
     mask.onload = mask.onerror = null;
     q("#space").replaceChildren();

@@ -1,5 +1,6 @@
 "use client";
 
+import { AtlasLauncher } from "./AtlasLauncher";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { OPEN_CHAT, consumeChatLink } from "@/lib/chat/navigation";
@@ -358,12 +359,15 @@ export function ChatWidget() {
 
             <header className="relative z-10 flex shrink-0 items-center gap-2 border-b border-white/[.07] bg-gradient-to-r from-[#101D31]/90 via-[#0C1728]/90 to-[#101D31]/80 px-3 py-2 sm:gap-3 sm:px-5 sm:py-4">
               <motion.div whileHover={reduceMotion ? {} : { rotate: 12, scale: 1.06 }} transition={simpleTransition} className="relative flex size-9 min-[390px]:size-11 shrink-0 items-center justify-center rounded-[15px] border border-lime-300/20 bg-gradient-to-br from-lime-500/20 via-[#101D31] to-lime-500/15 shadow-[inset_0_1px_0_rgba(255,255,255,.12),0_0_30px_rgba(181,212,255,.17)]">
-                <BrandMark />
+                <svg width="24" height="24" viewBox="0 0 36 36" aria-hidden="true" fill="none" stroke="#61d9fa" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.7">
+              <circle cx="18" cy="18" r="15" strokeDasharray="72 24" />
+              <circle cx="18" cy="18" r="9" strokeDasharray="43 15" />
+              <path d="M17 19 31 5m-8 0h8v8" />
+            </svg>
               </motion.div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <h2 className="shrink-0 whitespace-nowrap text-sm min-[390px]:text-[15px] font-semibold tracking-[-.025em] text-white">LeadGen AI</h2>
-                  <span className="hidden min-[350px]:inline-flex items-center gap-1.5 rounded-full min-[390px]:border border-emerald-400/15 min-[390px]:bg-emerald-400/[.065] min-[390px]:px-2 py-[3px] text-[10px] font-medium text-emerald-300"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(181,212,255,.7)]" /> <span className="sr-only min-[390px]:not-sr-only">Ready</span></span>
                 </div>
               </div>
               <div className="flex items-center gap-0.5">
@@ -505,34 +509,7 @@ export function ChatWidget() {
           </motion.div>
         )}
       </AnimatePresence>
-
-      <AnimatePresence>
-        {!open && <motion.button
-          key="chat-launcher"
-          type="button"
-          aria-label="Open LeadGen AI chat"
-          title="Ask LeadGen AI"
-          onClick={() => setOpen(true)}
-          initial={reduceMotion ? false : { opacity: 0, y: 15, scale: .75 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 8, scale: .8 }}
-          whileHover={reduceMotion ? {} : { y: -4, scale: 1.055 }}
-          whileTap={reduceMotion ? {} : { scale: .93 }}
-          transition={simpleTransition}
-          className="assistant-launcher pointer-events-auto absolute"
-        >
-          <span className="assistant-launcher-label" aria-hidden="true">
-            <span className="assistant-launcher-label-short">AI agent</span>
-            <span className="assistant-launcher-label-long">Ask your AI agent</span>
-          </span>
-          <span className="assistant-launcher-shell" aria-hidden="true">
-            <span className="assistant-launcher-visor">
-              <span className="assistant-launcher-eyes" />
-            </span>
-            <span className="assistant-launcher-glint" />
-          </span>
-        </motion.button>}
-      </AnimatePresence>
+      {!open && <AtlasLauncher onOpen={() => setOpen(true)} />}
     </div>
   );
 }

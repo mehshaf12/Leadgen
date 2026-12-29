@@ -34,20 +34,6 @@ import { UsageBar, UsageBarSkeleton } from "@/components/ui/usage-bar";
 import { usePwaInstall } from "@/components/pwa/pwa-runtime";
 import { InstallAppButton } from "@/components/pwa/install-button";
 
-function ChatLabel() {
-  return (
-    <>
-      <svg className="chat-mark" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <path d="M15 4H9a7 7 0 0 0-7 7v1a7 7 0 0 0 3.5 6.06L5 21l4.7-2H14a7 7 0 0 0 7-7v-1"
-          stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round" />
-        <path d="M9 10.5v2m5-2v2" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" />
-        <path d="M20 0c.55 2.8 1.2 3.45 4 4-2.8.55-3.45 1.2-4 4-.55-2.8-1.2-3.45-4-4 2.8-.55 3.45-1.2 4-4Z" fill="currentColor" />
-      </svg>
-      LeadGen AI
-    </>
-  );
-}
-
 const USE_CASES = [
   {
     icon: PhoneCall,
@@ -312,7 +298,6 @@ export function NavBar({
     limit: number;
   } | null>(null);
   const [scrolled, setScrolled] = useState(false);
-  const [brandHovered, setBrandHovered] = useState(false);
 
   const navRef = useRef<HTMLDivElement | null>(null);
   const pendingUseCaseRef = useRef<UseCase | null>(null);
@@ -536,10 +521,6 @@ export function NavBar({
           <Link
             href="/"
             aria-label="LeadGen home"
-            onMouseEnter={() => setBrandHovered(true)}
-            onMouseLeave={() => setBrandHovered(false)}
-            onFocus={() => setBrandHovered(true)}
-            onBlur={() => setBrandHovered(false)}
             className="group relative z-10 flex min-w-0 items-center gap-2.5 rounded-xl lg:min-w-[150px] outline-none focus-visible:ring-2 focus-visible:ring-accent-violet/70"
           >
             <svg className="lead-mark" viewBox="0 0 36 36" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.7">
@@ -547,74 +528,9 @@ export function NavBar({
               <circle cx="18" cy="18" r="9" strokeDasharray="43 15" />
               <path d="M17 19 31 5m-8 0h8v8" />
             </svg>
-            <span className="relative block h-6 min-w-0 overflow-hidden">
-              <AnimatePresence mode="wait" initial={false}>
-                {!brandHovered ? (
-                  <motion.span
-                    key="brand"
-                    initial={
-                      reduceMotion
-                        ? false
-                        : {
-                            y: 11,
-                            opacity: 0,
-                            filter: "blur(4px)",
-                          }
-                    }
-                    animate={{
-                      y: 0,
-                      opacity: 1,
-                      filter: "blur(0px)",
-                    }}
-                    exit={
-                      reduceMotion
-                        ? undefined
-                        : {
-                            y: -10,
-                            opacity: 0,
-                            filter: "blur(4px)",
-                          }
-                    }
-                    transition={transition}
-                    className="block whitespace-nowrap font-display text-[17px] font-semibold tracking-[-0.055em]"
-                  >
-                    Lead<span className="text-gradient">Gen</span>
-                  </motion.span>
-                ) : (
-                  <motion.span
-                    key="promise"
-                    initial={
-                      reduceMotion
-                        ? false
-                        : {
-                            y: 11,
-                            opacity: 0,
-                            filter: "blur(4px)",
-                          }
-                    }
-                    animate={{
-                      y: 0,
-                      opacity: 1,
-                      filter: "blur(0px)",
-                    }}
-                    exit={
-                      reduceMotion
-                        ? undefined
-                        : {
-                            y: -10,
-                            opacity: 0,
-                            filter: "blur(4px)",
-                          }
-                    }
-                    transition={transition}
-                    className="block whitespace-nowrap pt-0.5 text-[12px] font-semibold tracking-[-0.02em]"
-                  >
-                    Find<span className="text-white/45">.</span>{" "}
-                    <span className="text-gradient">Enrich.</span>{" "}
-                    <span className="text-white/75">Connect.</span>
-                  </motion.span>
-                )}
-              </AnimatePresence>
+            <span className="brand-copy" aria-hidden="true">
+              <span className="font-display">LeadGen</span>
+              <span className="brand-promise">Find. <span>Enrich.</span> Connect.</span>
             </span>
           </Link>
 
@@ -698,7 +614,7 @@ export function NavBar({
             </div>
 
             <Link href={chatHref} prefetch={false} onClick={handleChat} className="nav-chat-direct">
-              <ChatLabel />
+              LeadGen AI
             </Link>
             <Link
               href="/about"
@@ -778,14 +694,14 @@ export function NavBar({
 
           {/* Mobile actions: access the dashboard from the demo. */}
           <div className="nav-actions nav-phone relative z-10 ml-2 flex shrink-0 items-center gap-1.5 lg:hidden">
-            {isAuthenticated && pathname === "/" && (
-              <Link href="/dashboard" onClick={closeMenus} aria-label="Dashboard"
-                className="nav-dashboard-icon inline-flex size-11 shrink-0 items-center justify-center rounded-xl text-foreground" title="Dashboard">
-                <LayoutDashboard className="size-[18px]" aria-hidden />
-              </Link>
-            )}
-            <Link className="nav-chat-direct" href={chatHref} onClick={handleChat} prefetch={false}><ChatLabel /></Link>
-            {!pwaInstalled && <InstallAppButton onClick={closeMenus} />}
+            <Link className="nav-chat-direct" href={chatHref} onClick={handleChat} prefetch={false}>LeadGen AI</Link>
+            <Link
+              href={isAuthenticated ? "/dashboard#business-search" : "/register"}
+              className="nav-find"
+              onClick={closeMenus}
+            >
+              Find businesses
+            </Link>
             <button
               type="button"
               onClick={() => {
@@ -956,11 +872,6 @@ export function NavBar({
               className="glass ml-auto mt-1.5 w-full max-w-[360px] origin-top-right overflow-x-hidden overflow-y-auto overscroll-contain rounded-xl border border-white/10 bg-background/95 p-2 shadow-2xl shadow-black/40 backdrop-blur-2xl lg:hidden"
             >
               <nav aria-label="Mobile navigation" className="flex flex-col gap-1">
-                <Link href={chatHref} onClick={handleChat} prefetch={false}
-                  className="nav-chat-direct">
-                  <ChatLabel />
-                </Link>
-
                 <div className="grid grid-cols-2 gap-1">
                   <Link href="/#home" onClick={closeMenus} className="flex min-h-11 min-w-0 items-center gap-2 rounded-lg px-2 py-1.5 text-[12px] leading-tight text-muted-foreground transition-colors hover:bg-white/[0.05] hover:text-foreground motion-safe:active:scale-[0.97]">
                     <House className="size-4 shrink-0 text-accent-cyan" />
@@ -1003,13 +914,6 @@ export function NavBar({
 
                 {isAuthenticated && (
                   <>
-                    <Button asChild size="sm" className="group h-11 w-full justify-center gap-2 rounded-lg text-[12px] shadow-lg shadow-accent-cyan/10 transition-transform motion-safe:active:scale-[0.97]">
-                      <Link href="/dashboard" onClick={closeMenus}>
-                        <LayoutDashboard className="size-4" />
-                        Find businesses
-                        <ArrowUpRight className="size-3.5 opacity-70 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-                      </Link>
-                    </Button>
                     <div className="mt-1 rounded-lg border border-white/[0.07] bg-white/[0.025] p-2">
                       <div className="flex items-center gap-2">
                         <AvatarBadge initial={initial} className="size-8 text-xs" />
@@ -1033,6 +937,13 @@ export function NavBar({
                       </div>
                     </div>
                   </>
+                )}
+
+                {!pwaInstalled && (
+                  <div className="flex items-center justify-between px-2 text-sm">
+                    Install LeadGen
+                    <InstallAppButton onClick={() => setUseCasesOpen(false)} />
+                  </div>
                 )}
 
                 <div className="mt-1 grid grid-cols-2 items-center gap-1.5 border-t border-white/[0.07] pt-1.5">

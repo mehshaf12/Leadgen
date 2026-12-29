@@ -68,13 +68,13 @@
 .googleWrap { position: relative; }
 .googleWrap button {
   width: 100%; height: 56px; position: relative; isolation: isolate; overflow: hidden; border-radius: 9px;
-  border: 1px solid #58D4FF; background: linear-gradient(115deg,#F1F6FF,#F1F6FF 64%,#D6E2F2);
+  border: 1px solid #58D4FF; background: var(--porcelain);
   color: #101D31; font-size: 15px; font-weight: 650; box-shadow: 0 10px 30px #90E6FF18;
   transition: transform .3s cubic-bezier(.2,.8,.2,1), box-shadow .3s, background .3s;
 }
 .googleWrap button svg { width: 19px; height: 19px; }
 .googleWrap button::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(100deg,transparent 25%,#fff9 48%,transparent 72%); transform: translateX(-110%); transition: transform .7s cubic-bezier(.16,1,.3,1); }
-.googleWrap button:not(:disabled):hover { transform: translateY(-3px); color: #101D31; background: #F1F6FF; box-shadow: 0 15px 46px #90E6FF38; }
+.googleWrap button:not(:disabled):hover { transform: translateY(-3px); color: #101D31; background: #bfdcf4; box-shadow: 0 15px 46px #90E6FF38; }
 .googleWrap button:not(:disabled):hover::after { transform: translateX(110%); }
 .googleWrap button:not(:disabled):active { transform: scale(.98); }
 .legacy { border-top: 1px solid #58D4FF29; margin-top: 22px; padding-top: 8px; }
@@ -84,14 +84,14 @@
 .chevronOpen { transform: rotate(180deg); }
 .legacyForm { display: flex; flex-direction: column; gap: 10px; padding-top: 10px; animation: expand-in .3s cubic-bezier(.16,1,.3,1) both; }
 .legacyForm label { font-size: 12px; color: #D6E2F2; font-weight: 500; }
-.legacyForm input { display: block; width: 100%; min-width: 0; height: 46px; padding: 0 12px; background: #0C1728; border: 1px solid #58D4FF4d; color: #F1F6FF; border-radius: 8px; font-size: 16px; transition: border-color .2s, box-shadow .2s; }
-.legacyForm input::placeholder { color: #ACBDD3; }
+.legacyForm input { display: block; width: 100%; min-width: 0; height: 46px; padding: 0 12px; background: var(--frost); border: 1px solid var(--silver); color: var(--slate-ink); border-radius: 8px; font-size: 16px; transition: border-color .2s, box-shadow .2s; }
+.legacyForm input::placeholder { color: #384c5d; }
 .legacyForm input:focus { outline: none; border-color: #90E6FF; box-shadow: 0 0 0 3px #90E6FF19; }
 .passwordWrap { position: relative; }
 .passwordWrap input { padding-right: 48px; }
-.eye { position: absolute; inset: 0 0 0 auto; width: 44px; display: grid; place-items: center; color: #ACBDD3; cursor: pointer; }
-.submit { margin-top: 4px; display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 46px; border: 1px solid #90E6FF70; border-radius: 8px; background: #1A3353; color: #58D4FF; font-size: 14px; cursor: pointer; transition: background .2s, transform .2s; }
-.submit:not(:disabled):hover { background: #1A3353; transform: translateY(-2px); }
+.eye { position: absolute; inset: 0 0 0 auto; width: 44px; display: grid; place-items: center; color: #435875; cursor: pointer; }
+.submit { margin-top: 4px; display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 46px; border: 1px solid #90E6FF70; border-radius: 8px; background: var(--porcelain); color: var(--slate-ink); font-size: 14px; cursor: pointer; transition: background .2s, transform .2s; }
+.submit:not(:disabled):hover { background: #bfdcf4; transform: translateY(-2px); }
 .submit:disabled { opacity: .65; cursor: wait; }
 .spinner { animation: rotate 1s linear infinite; }
 .error { color: #ffb9be; border-left: 2px solid #f5818d; background: #f5818d0e; padding: 12px; margin-bottom: 14px; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
@@ -138,7 +138,7 @@
 
 .credentialDivider { display:flex; align-items:center; gap:12px; margin:20px 0 2px; color:var(--muted); font-size:12px; }
 .credentialDivider span { height:1px; flex:1; background:#58D4FF29; }
-.legacyForm input[readonly] { color:var(--muted); }
+.legacyForm input[readonly] { color:#435875; background:var(--silver); }
 
 /* New password-registration step only. Existing login styles are untouched. */
 .otpPanel { display:flex; flex-direction:column; gap:12px; border:1px solid #435875; border-radius:14px; padding:20px 16px; background:linear-gradient(140deg,#101D31,#070E1C); }

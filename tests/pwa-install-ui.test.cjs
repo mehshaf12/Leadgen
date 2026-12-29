@@ -42,11 +42,15 @@ const active = tree => get(tree, n => n.type === 'button' && n.props['aria-press
 const primary = tree => get(tree, n => n.props?.className === 'primary');
 
 test('navbar contains one shared installation button in both visible navigation layouts', () => {
-  assert.equal((navSource.match(/<InstallAppButton onClick=\{closeMenus\}/g) || []).length, 2);
-  assert.equal((navSource.match(/!pwaInstalled && <InstallAppButton/g) || []).length, 2);
+  assert.equal((navSource.match(/<InstallAppButton onClick=/g) || []).length, 2);
+  assert.equal((navSource.match(/!pwaInstalled &&/g) || []).length, 2);
   assert.doesNotMatch(navSource, /href="\/install"/);
   assert.match(navSource, /Desktop actions[\s\S]*?hidden items-center gap-1\.5 lg:flex[\s\S]*?<InstallAppButton/);
   assert.match(navSource, /Mobile actions:[\s\S]*?lg:hidden[\s\S]*?<InstallAppButton/);
+  assert.match(navSource, /id="mobile-navigation"[\s\S]*?!pwaInstalled &&[\s\S]*?<InstallAppButton/);
+  const phone = navSource.split("Mobile actions:")[1].split('aria-label={mobileOpen')[0];
+  assert.match(phone, /nav-chat-direct[^>]*>LeadGen AI/);
+  assert.match(phone, /nav-find[\s\S]*?Find businesses/);
   assert.doesNotMatch(navSource, /requestPwaInstall\(|beforeinstallprompt/);
 });
 test('device detection handles desktop, Android, iPhone and desktop-mode iPad', () => {
