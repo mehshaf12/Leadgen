@@ -32,6 +32,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { UsageBar, UsageBarSkeleton } from "@/components/ui/usage-bar";
 import { usePwaInstall } from "@/components/pwa/pwa-runtime";
+import { MobileInstallTab } from "../pwa/mobile-install-tab";
 import { InstallAppButton } from "@/components/pwa/install-button";
 
 const USE_CASES = [
@@ -740,6 +741,8 @@ export function NavBar({
             </button>
           </div>
         </div>
+
+        <MobileInstallTab menuOpen={mobileOpen} />
 
         {/* Desktop account menu */}
         <AnimatePresence>

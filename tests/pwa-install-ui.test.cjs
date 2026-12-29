@@ -50,6 +50,8 @@ test('navbar contains one shared installation button in both visible navigation 
   assert.match(navSource, /id="mobile-navigation"[\s\S]*?!pwaInstalled &&[\s\S]*?<InstallAppButton/);
   const phone = navSource.split("Mobile actions:")[1].split('aria-label={mobileOpen')[0];
   assert.match(phone, /nav-chat-direct[^>]*>LeadGen AI/);
+  assert.doesNotMatch(phone, /InstallAppButton/);
+  assert.match(navSource, /<MobileInstallTab menuOpen=\{mobileOpen\}/);
   assert.match(phone, /nav-find[\s\S]*?Find businesses/);
   assert.doesNotMatch(navSource, /requestPwaInstall\(|beforeinstallprompt/);
 });

@@ -1133,3 +1133,33 @@
 @media (max-width:349px) {
   .site-navigation.glass .nav-phone a:is(.nav-chat-direct,.nav-find) {padding-inline:6px}
 }
+
+.install-slide { display:none }
+@media (max-width:1023px) {
+  .install-slide {
+    position:absolute; top:100%; right:clamp(32px,6vw,58px);
+    display:block; overflow:hidden; padding:0 5px 9px; pointer-events:none;
+  }
+  .install-slide > button {
+    width:auto; height:44px; gap:7px; padding:0 15px;
+    border:1px solid #7cdcf84a; border-top:0; border-radius:0 0 15px 15px;
+    background:linear-gradient(150deg,#112c40f5,#0a192aec);
+    backdrop-filter:blur(14px); color:#8deaff;
+    box-shadow:0 3px 8px #03142060,inset 0 1px #88e6ff22;
+    transform:translateY(-115%); visibility:hidden; pointer-events:none;
+    transition:transform 480ms cubic-bezier(.45,0,.24,1),visibility 0s 480ms;
+  }
+  .install-slide > button::after {
+    content:"Install app"; font:580 13px/1 var(--ui-face);color:#def4ff;
+  }
+  .install-slide[data-show="true"] > button {
+    transform:translateY(0); visibility:visible; pointer-events:auto;
+    transition:transform 620ms cubic-bezier(.2,.78,.22,1);
+  }
+  .install-slide > button:focus-visible {outline-offset:-4px}
+  .install-slide[data-show="true"] > button svg {animation:install-nudge 1.7s ease-in-out .55s 2}
+  @keyframes install-nudge {0%,100%{transform:translateY(0)}50%{transform:translateY(2px)}}
+}
+@media (prefers-reduced-motion:reduce) {
+  .install-slide[data-show] > button,.install-slide[data-show] > button svg {transition:none;animation:none}
+}
