@@ -5,8 +5,8 @@
 .icon { width:19px; height:19px; flex-shrink:0; }
 @media (min-width:1024px) { .button {width:36px;height:36px;padding:0} }
 @media (prefers-reduced-motion:reduce) { .button {animation:none;transition:none} }
-.dialog { position:fixed; inset:0; margin:auto; width:min(440px,calc(100% - 28px)); max-height:calc(100% - 32px); overflow:auto; padding:0; border:1px solid #435875; border-radius:20px; background:#0C1728; color:#F1F6FF; box-shadow:0 24px 90px #0009; }
-.dialog::backdrop {background:#040916b5;backdrop-filter:blur(5px)}
+.dialog { pointer-events:auto; position:fixed; inset:0; margin:auto; width:min(440px,calc(100% - 28px)); max-height:calc(100% - 32px); overflow:auto; padding:0; border:1px solid #435875; border-radius:20px; background:#0C1728; color:#F1F6FF; box-shadow:0 24px 90px #0009; }
+.dialog::backdrop {pointer-events:auto;background:#040916b5;backdrop-filter:blur(5px)}
 .content {position:relative;padding:24px;}
 .close {position:absolute;top:12px;right:12px;display:grid;place-items:center;width:40px;height:40px;color:#ACBDD3;border:1px solid #435875;border-radius:10px;cursor:pointer;}
 .appIcon {border-radius:14px;margin-bottom:16px;}
