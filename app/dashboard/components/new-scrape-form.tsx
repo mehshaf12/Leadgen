@@ -1,5 +1,7 @@
 "use client";
 
+import { record } from "@/components/site-analytics";
+
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { CheckCircle2, MapPin, Sparkles, Tag, XCircle } from "lucide-react";
@@ -131,7 +133,7 @@ export function NewScrapeForm({ onComplete, prefill, draft, onStatusChange, disa
       activeRun.current = null;
       setPhase(phase);
       if (message) setError(message);
-      if (phase === "completed") { setResultCount(count ?? 0); onComplete(); }
+      if (phase === "completed") { setResultCount(count ?? 0); record("search_completed"); onComplete(); }
     };
     const unknown = () => finish("failed", "Search may still be running. Check Recent activity before starting another search.");
     const poll = async (): Promise<void> => {

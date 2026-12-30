@@ -1,3 +1,4 @@
+import { SiteAnalytics } from "@/components/site-analytics";
 import type { Metadata, Viewport } from "next";
 import { PwaRuntime } from "@/components/pwa/pwa-runtime";
 import { Inter_Tight, Space_Grotesk, Syne } from "next/font/google";
@@ -42,9 +43,10 @@ const luxuryFont = Syne({
 });
 
 export const metadata: Metadata = {
-  title: "Leadgen",
-  description:
-    "Find, enrich, and manage B2B leads with automated discovery and contact enrichment.",
+  metadataBase: new URL("https://tryleadgen.app"),
+  title: "LeadGen",
+  applicationName: "LeadGen",
+  robots: { index: false, follow: false },
   appleWebApp: { capable: true, title: "LeadGen", statusBarStyle: "default" },
   icons: { apple: [{ url: "/pwa/apple-touch-icon.png", sizes: "180x180", type: "image/png" }] },
 };
@@ -64,6 +66,7 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col font-sans bg-background text-foreground">
         {children}
         <PwaRuntime />
+        <SiteAnalytics />
       </body>
     </html>
   );

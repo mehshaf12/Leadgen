@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import { AnalyticsChoice } from "@/components/site-analytics";
 import Link from "next/link";
 import { useLiteLanding } from "./use-lite-landing";
 import { motion, useReducedMotion, useScroll, useSpring } from "framer-motion";
@@ -103,6 +104,14 @@ export function LandingPage({ isAuthenticated = false, metrics = null }: Landing
 
         <footer className="atlas-foot">
           <Signature />
+          <nav aria-label="Lead generation guides" className="flex flex-wrap justify-center gap-x-6 gap-y-3 py-6 text-sm text-[#b7cbdc]">
+            <Link href="/find-businesses">Business search</Link>
+            <Link href="/find-businesses-without-websites">Find businesses without websites</Link>
+            <Link href="/lead-generation-for-freelancers">For freelancers</Link>
+            <Link href="/lead-generation-for-agencies">For agencies</Link>
+            <Link href="/how-to-find-web-design-clients">Web design clients</Link>
+          </nav>
+          <AnalyticsChoice />
           <div className="mx-auto flex max-w-[1380px] flex-col items-center justify-between gap-4 border-t border-[#435875]/30 pt-6 text-center sm:flex-row sm:text-left">
             <Link href="/about">About developer</Link>
             <p className="text-xs text-[#ACBDD3]">© {new Date().getFullYear()} LeadGen.</p>

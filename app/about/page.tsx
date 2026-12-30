@@ -1,14 +1,10 @@
-import type { Metadata } from "next";
+import { publicMeta } from "@/lib/discovery";
 
 import { auth } from "@/auth";
 import { NavBar } from "@/components/marketing/nav-bar";
 import { AboutMe } from "@/components/marketing/about-me";
 
-export const metadata: Metadata = {
-  title: "About me | LeadGen",
-  description:
-    "Mehshaf Kamran, a software engineering student building full-stack apps, and the story behind LeadGen.",
-};
+export const metadata = publicMeta("/about", "About Mehshaf Kamran, creator of LeadGen", "Meet Mehshaf Kamran, the software engineering student who built LeadGen to help freelancers and agencies find local business leads.");
 
 export default async function AboutPage({
   searchParams,

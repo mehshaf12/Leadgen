@@ -1,5 +1,7 @@
 "use client";
 
+import { record } from "@/components/site-analytics";
+
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -179,6 +181,7 @@ export default function AuthExperience({ mode, openChat = false }: { mode: "logi
         }
         created = true;
         justCreated = true;
+        record("sign_up");
         setAccountCreated(true);
         setChallenge(""); setCode(""); setNotice("Email verified. Signing you in…"); setResendUntil(0); setSecondsLeft(0);
       }

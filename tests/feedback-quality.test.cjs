@@ -101,7 +101,7 @@ test('table shows Phone and only shows Email when at least one displayed lead ha
 function manualFixture(searchJson) {
   const h=harness(), timers=[];let completed=0;
   const {manualSearchError}=load('lib/search-client.ts');
-  const {NewScrapeForm}=load(D+'new-scrape-form.tsx',componentModules(h,{'@/lib/search-client':{manualSearchError,searchJson}}),{setTimeout:fn=>{timers.push(fn);return timers.length;},clearTimeout(){},setInterval:()=>1,clearInterval(){}});
+  const {NewScrapeForm}=load(D+'new-scrape-form.tsx',componentModules(h,{"@/components/site-analytics":{AnalyticsChoice:()=>null,record:()=>{}},'@/lib/search-client':{manualSearchError,searchJson}}),{setTimeout:fn=>{timers.push(fn);return timers.length;},clearTimeout(){},setInterval:()=>1,clearInterval(){}});
   const props={onComplete:()=>completed++};const render=()=>h.render(()=>NewScrapeForm(props));
   function fill(){let tree=render();find(tree,n=>n.props?.id==='location').props.onChange({target:{value:' Austin '}});find(tree,n=>n.props?.id==='keyword').props.onChange({target:{value:'Dentists'}});return render();}
   return {h,render,fill,timers,get completed(){return completed;}};

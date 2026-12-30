@@ -28,7 +28,7 @@ const { SAMPLES } = load(marketing + "sample-markets.ts");
 test("Landing page keeps the globe mounted and only resets the AI conversation on city changes", () => {
   let city = 0;
   let cursor;
-  const { LandingPage } = load(marketing + "landing-page.tsx", {
+  const { LandingPage } = load(marketing + "landing-page.tsx", {"@/components/site-analytics":{AnalyticsChoice:()=>null,record:()=>{}},
     "./sample-markets": { SAMPLES },
     "./use-lite-landing": { useLiteLanding: () => true },
     "framer-motion": { motion: { div: "div" }, useReducedMotion: () => false },
