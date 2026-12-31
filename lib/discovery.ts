@@ -4,7 +4,7 @@ export const site = "https://tryleadgen.app";
 export const guides = {
   "find-businesses": {
     label: "Business search",
-    title: "Find local businesses by city and category",
+    title: "Local business finder by city and category",
     description: "Search a city for a specific type of business, compare phone and website availability, and export a shortlist of local leads with LeadGen.",
     intro: "Start with a service and a city. Searching for wedding photographers in Karachi gives you a more focused list than searching for photographers across Pakistan.",
     city: "Karachi", keyword: "Wedding photographers",
@@ -70,17 +70,17 @@ export const guides = {
 };
 export type Guide = keyof typeof guides;
 export const slugs = Object.keys(guides) as Guide[];
-export const publicPaths = ["/", "/about", "/install", ...slugs.map(slug => "/" + slug)];
+export const publicPaths = ["/", "/about", "/install", "/lead-tracking-spreadsheet", "/web-design-outreach-templates", ...slugs.map(slug => "/" + slug)];
 
 export function publicMeta(path: string, heading: string, description: string): Metadata {
-  const title = heading + " | LeadGen";
+  const title = path === "/" ? "LeadGen | " + heading : heading + " | LeadGen";
   const url = new URL(path, site).href;
-  const image = site + "/pwa/icon-512.png";
+  const image = site + "/share-card";
   return {
     title, description, alternates: { canonical: url },
     robots: { index: true, follow: true },
     openGraph: { type: "website", siteName: "LeadGen", url, title, description,
-      images: [{ url: image, width: 512, height: 512, alt: "LeadGen" }] },
-    twitter: { card: "summary", title, description, images: [image] },
+      images: [{ url: image, width: 1200, height: 630, alt: "LeadGen - Find local businesses worth calling" }] },
+    twitter: { card: "summary_large_image", title, description, images: [image] },
   };
 }

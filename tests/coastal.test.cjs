@@ -25,6 +25,30 @@ function load(file, imports = {}, expose = "", browser = {}) {
 }
 const { SAMPLES } = load(marketing + "sample-markets.ts");
 
+test("guide searches survive registration without sending visitor input to analytics or signup URLs", () => {
+  let destination, draft;
+  const events = [];
+  const { GuideSearch } = load(marketing + "guide-search.tsx", {
+    "next/navigation": {useRouter: () => ({push: url => { destination = url; }})},
+    "./search-bridge": {rememberDraft: value => { draft = value; }},
+    "@/components/site-analytics": {record: (...args) => events.push(args)},
+  });
+  const fields = { keyword: " Photographers ", location: " Karachi " };
+  function submit(signedIn) {
+    const {props} = GuideSearch({signedIn,city:"Dubai",keyword:"Dentists"});
+    let stopped = false;
+    props.onSubmit({currentTarget:{elements:{namedItem:name=>({value:fields[name]})}},preventDefault(){stopped=true;}});
+    return stopped ? destination : props.action;
+  }
+  assert.equal(submit(false),"/register");
+  assert.deepEqual(draft,{keyword:"Photographers",location:"Karachi"});
+  assert.equal(submit(true),"/dashboard");
+  destination = undefined;
+  fields.location = "  ";
+  assert.equal(submit(false),undefined);
+  assert.deepEqual(events,[["guide_search"],["guide_search"]]);
+});
+
 test("Landing page keeps the globe mounted and only resets the AI conversation on city changes", () => {
   let city = 0;
   let cursor;
