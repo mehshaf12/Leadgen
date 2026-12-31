@@ -1,5 +1,7 @@
 # LeadGen — AI-Powered Business Discovery
 
+[Try LeadGen for free](https://tryleadgen.app/) · [How to find businesses without websites](https://tryleadgen.app/find-businesses-without-websites)
+
 **Discover businesses. Find opportunities. Turn data into actionable leads.**
 
 LeadGen is a full-stack, AI-powered B2B lead generation and business discovery platform that combines conversational artificial intelligence, automated data collection, intelligent filtering, and centralized lead management into a unified workspace.
