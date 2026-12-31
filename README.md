@@ -10,6 +10,15 @@ Built for agencies, freelancers, sales teams, and businesses looking to streamli
 
 ---
 
+## Free tools for freelancers
+
+You can use both tools without creating an account.
+
+- [Lead tracking spreadsheet for Excel and Google Sheets](https://tryleadgen.app/lead-tracking-spreadsheet) — Download a blank CSV or a worked example. The first 14 columns match a LeadGen export. Use the extra columns to track who owns the next action and when it’s due.
+- [Web design outreach templates](https://tryleadgen.app/web-design-outreach-templates) — Choose an email or DM, adapt the wording to a mobile layout issue, a missing booking link or a site you couldn’t find, then copy the draft. Nothing is sent automatically.
+
+For a walkthrough, see [how to find web design clients](https://tryleadgen.app/how-to-find-web-design-clients). It shows how to check a venue’s mobile booking experience before offering a redesign.
+
 ## Overview
 
 Traditional lead generation often involves repetitive searches, manual data collection, and scattered spreadsheets.
