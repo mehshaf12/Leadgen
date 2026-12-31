@@ -182,14 +182,13 @@ export default function Hero({
       <GlobeHint />
       <div className="folio">
         <h1>
-          <span>Find</span>
-          <span>businesses</span>
+          <span>Find </span>
+          <span>businesses </span>
           <span>worth calling.</span>
         </h1>
         <div className="prose">
           <p>
-            Search by city and business type, check phone numbers and export
-            your shortlist.
+            Find local leads by city, filter for businesses without listed websites and export your shortlist.
             {!isAuthenticated && " Your first 50 leads are free."}
           </p>
           <IntroLinks authenticated={isAuthenticated} />
@@ -201,8 +200,7 @@ export default function Hero({
           <span>worth calling.</span>
         </h1>
         <p>
-          Find businesses by category and city, review contact details and
-          export your shortlist.
+          Search by city, filter by website and phone, and export local leads.
           {!isAuthenticated && " New accounts include 50 free leads in total."}
         </p>
         <IntroLinks authenticated={isAuthenticated} mobile />

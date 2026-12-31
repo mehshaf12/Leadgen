@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useLiteLanding } from "./use-lite-landing";
 import { motion, useReducedMotion, useScroll, useSpring } from "framer-motion";
 import { ArrowUpRight, ChevronRight } from "lucide-react";
+import { ProspectResources } from "./prospect-resources";
 import Hero from "@/components/marketing/hero";
 import WarpText from "@/components/ui/warp-text";
 import SceneBackground from "@/components/marketing/scene-background";
@@ -69,6 +70,8 @@ export function LandingPage({ isAuthenticated = false, metrics = null }: Landing
 
         <Dispatch market={SAMPLES[market]} records={records} />
 
+        <ProspectResources />
+
         <section id="cinematic-finale" className="atlas-end midnight-final-section relative overflow-hidden border-y border-[#8E9EB6]/25 px-4 py-12 sm:px-6 lg:py-28">
           <Echoes />
           <div className="midnight-final-panel relative mx-auto max-w-[1100px] px-4 py-8 text-center sm:px-10 sm:py-20">
@@ -114,7 +117,7 @@ export function LandingPage({ isAuthenticated = false, metrics = null }: Landing
           <AnalyticsChoice />
           <div className="mx-auto flex max-w-[1380px] flex-col items-center justify-between gap-4 border-t border-[#435875]/30 pt-6 text-center sm:flex-row sm:text-left">
             <Link href="/about">About developer</Link>
-            <p className="text-xs text-[#ACBDD3]">© {new Date().getFullYear()} LeadGen.</p>
+            <p className="text-xs text-[#ACBDD3]">© {new Date().getFullYear()} LeadGen by Mehshaf Kamran.</p>
             <Link href="#home" className="group inline-flex items-center gap-2 text-xs text-[#D6E2F2] transition-colors hover:text-[#90E6FF]">Back to top <ArrowUpRight className="size-3.5 transition-transform group-hover:-translate-y-1 group-hover:translate-x-1" /></Link>
           </div>
         </footer>

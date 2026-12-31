@@ -4,17 +4,30 @@ import { getPlatformMetrics } from "@/lib/server/platform-metrics";
 import { LandingPage } from "@/components/marketing/landing-page";
 
 export const metadata = {
-  ...publicMeta("/", "Find Local Business Leads for Freelancers and Agencies",
-    "Search by city and business type, find businesses with no website listed, check phone numbers and draft personalized outreach for free with LeadGen."),
+  ...publicMeta("/", "Free Local Lead Finder for Freelancers & Agencies",
+    "Find local businesses by city, filter for missing websites, check phone details and draft a personal pitch. Start with 50 free leads from LeadGen."),
   verification: {
     google: process.env.GOOGLE_SITE_VERIFICATION || "TQvOQ9RDPVl6dH-2AEWnKN5bUMX-14mI5MYvghQMI1I",
   },
 };
 
 const appSchema = {
-  "@context": "https://schema.org", "@type": "WebApplication", name: "LeadGen",
+  "@type": "WebApplication", "@id": site + "/#app", name: "LeadGen",
+  creator: { "@type": "Person", name: "Mehshaf Kamran", url: site + "/about" },
+  image: site + "/share-card",
+  featureList: ["Local business search", "Website and phone filters", "AI outreach drafts", "CSV export"],
   url: site, applicationCategory: "BusinessApplication", operatingSystem: "Web",
   description: metadata.description, offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+};
+
+const graph = {
+  "@context": "https://schema.org",
+  "@graph": [
+    { "@type": "WebSite", "@id": site + "/#website", name: "LeadGen",
+      alternateName: ["LeadGen by Mehshaf", "tryleadgen.app"], url: site + "/",
+      about: { "@id": site + "/#app" }, inLanguage: "en" },
+    appSchema,
+  ],
 };
 
 export default async function RootPage() {
@@ -27,7 +40,7 @@ export default async function RootPage() {
     }),
   ]);
   return <>
-    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(appSchema) }} />
+    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(graph).replace(/</g, "\\u003c") }} />
     <LandingPage isAuthenticated={Boolean(session?.user)} metrics={metrics} />
   </>;
 }

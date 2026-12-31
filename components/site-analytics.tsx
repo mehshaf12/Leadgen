@@ -13,7 +13,7 @@ function allowed() {
   catch { return false; }
 }
 
-export function record(event: "sign_up" | "search_completed" | "page_view") {
+export function record(event: "sign_up" | "search_completed" | "page_view" | "guide_search" | "template_download" | "opener_copy") {
   try { send(event); } catch { /* Never interrupt signup or search for telemetry. */ }
 }
 
@@ -73,7 +73,7 @@ export function AnalyticsChoice() {
     else if (choice === "yes") location.reload();
   }
   return <div className="mx-auto mt-6 max-w-3xl text-center text-sm text-[#b7cbdc]">
-    {choice === "ask" && <p>Allow Google Analytics cookies to measure visits, email signups and completed searches?</p>}
+    {choice === "ask" && <p>Allow Google Analytics cookies to measure visits, signups, searches and use of free tools?</p>}
     {choice !== "yes" && <button className="p-3 underline" onClick={() => choose("yes")}>Allow analytics</button>}
     {choice !== "no" && <button className="p-3 underline" onClick={() => choose("no")}>{choice === "yes" ? "Disable analytics" : "Decline"}</button>}
   </div>;
