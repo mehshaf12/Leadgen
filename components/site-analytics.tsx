@@ -8,19 +8,44 @@ const key = "leadgen:analytics";
 const id = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID ?? "G-T86F6E32Z3";
 const enabled = !!id && /^G-[A-Z0-9]+$/.test(id);
 type AnalyticsWindow = Window & { dataLayer?: IArguments[]; gtag?: (...args: unknown[]) => void };
-function allowed() {
-  try { return enabled && location.origin === site && localStorage.getItem(key) === "yes"; }
-  catch { return false; }
+
+function optedOut() {
+  return typeof navigator !== "undefined" && (navigator.doNotTrack === "1" ||
+    (navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl === true);
 }
 
-export function record(event: "sign_up" | "search_completed" | "page_view" | "guide_search" | "template_download" | "opener_copy") {
-  try { send(event); } catch { /* Never interrupt signup or search for telemetry. */ }
+// Categorize only the initial landing. Never transmit the URL, query or referrer.
+function landingSource() {
+  const query = new URLSearchParams(location.search);
+  const source = (query.get("utm_source") || query.get("ref") || "").toLowerCase();
+  const host = document.referrer ? new URL(document.referrer).hostname : "";
+  if (source === "producthunt" || /(^|\.)producthunt\.com$/.test(host)) return "Product Hunt";
+  if (source === "instagram" || /(^|\.)instagram\.com$/.test(host)) return "Instagram";
+  if (source === "google" || /(^|\.)google\.com$/.test(host)) return "Google";
+  if (host === location.hostname) return "Internal";
+  return host || source ? "Other" : "Direct or unknown";
 }
 
-function send(event: string) {
-  if (!allowed()) return;
-  const path = location.pathname;
-  if (![...publicPaths, "/register", "/login", "/dashboard"].includes(path)) return;
+export function record(event: "sign_up" | "search_completed" | "page_view" | "guide_search" | "template_download" | "opener_copy", landing = false) {
+  try {
+    const path = location.pathname;
+    if (location.origin !== site || optedOut() ||
+        ![...publicPaths, "/register", "/login", "/dashboard"].includes(path)) return;
+    const choice = readChoice();
+    if (choice === "no" || !choice) return;
+    if (typeof fetch === "function") {
+      const source = landing && event === "page_view" ? landingSource() : "Internal";
+      void fetch("/api/traffic", {
+        method: "POST", credentials: "omit", referrerPolicy: "origin",
+        cache: "no-store", keepalive: true, headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({event, path, source}),
+      }).catch(() => {});
+    }
+    if (enabled && choice === "yes") sendGoogle(event, path);
+  } catch { /* Never interrupt the site for metrics. */ }
+}
+
+function sendGoogle(event: string, path: string) {
   const w = window as AnalyticsWindow;
   if (!w.gtag) {
     w.dataLayer = w.dataLayer || [];
@@ -42,9 +67,17 @@ export function SiteAnalytics() {
   const path = usePathname();
   const last = useRef("");
   useEffect(() => {
+    function sync(event: StorageEvent) {
+      if ((event.key === key || event.key === null) && (window as AnalyticsWindow).gtag && readChoice() !== "yes") location.reload();
+    }
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
+  }, []);
+  useEffect(() => {
     if (last.current === path) return;
+    const landing = !last.current;
     last.current = path;
-    record("page_view");
+    record("page_view", landing);
   }, [path]);
   return null;
 }
@@ -59,22 +92,29 @@ function subscribe(notify: () => void) {
 }
 
 function readChoice() {
-  if (!enabled || location.origin !== site) return null;
+  if (location.origin !== site) return null;
   try { return localStorage.getItem(key) || "ask"; } catch { return null; }
 }
 
 export function AnalyticsChoice() {
   const choice = useSyncExternalStore(subscribe, readChoice, () => null);
   if (!choice) return null;
-  function choose(value: string) {
+  function choose(value: "yes" | "no" | "ask") {
     try { localStorage.setItem(key, value); } catch { return; }
     window.dispatchEvent(new Event(key));
-    if (value === "yes") record("page_view");
-    else if (choice === "yes") location.reload();
+    if (choice === "yes" && value !== "yes") location.reload();
   }
-  return <div className="mx-auto mt-6 max-w-3xl text-center text-sm text-[#b7cbdc]">
-    {choice === "ask" && <p>Allow Google Analytics cookies to measure visits, signups, searches and use of free tools?</p>}
-    {choice !== "yes" && <button className="p-3 underline" onClick={() => choose("yes")}>Allow analytics</button>}
-    {choice !== "no" && <button className="p-3 underline" onClick={() => choose("no")}>{choice === "yes" ? "Disable analytics" : "Decline"}</button>}
-  </div>;
+  return <details className="mx-auto my-3 max-w-lg text-center text-sm text-[#b7cbdc]">
+    <summary className="cursor-pointer py-2">Privacy</summary>
+    <p className="leading-relaxed">LeadGen counts page views and actions by day without visitor IDs.
+      Google Analytics uses cookies only if you opt in. Changes apply to this browser.</p>
+    {optedOut() ? <p>Analytics is off because of your browser settings.</p> :
+      <div className="mt-2 flex flex-wrap justify-center gap-2">
+        {(["no","ask","yes"] as const).map((value, i) =>
+          value === "yes" && !enabled ? null :
+            <button key={value} type="button" aria-pressed={choice === value}
+              className="rounded-lg p-3 underline aria-pressed:bg-white/10 aria-pressed:no-underline"
+              onClick={() => choose(value)}>{["Off", "Counts only", "Allow Google Analytics"][i]}</button>)}
+      </div>}
+  </details>;
 }

@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, UsersRound } from "lucide-react";
+import { BarChart3, UsersRound, Activity } from "lucide-react";
 
 const TABS = [
   { label: "Overview", href: "/admin", icon: BarChart3 },
+  { label: "Traffic", href: "/admin/traffic", icon: Activity },
   { label: "Accounts", href: "/admin/accounts", icon: UsersRound },
 ];
 

@@ -276,3 +276,13 @@ model SecurityRateEvent {
   @@index([key, createdAt])
   @@index([createdAt])
 }
+
+model TrafficDaily {
+  day    DateTime @db.Date
+  event  String
+  path   String
+  source String
+  hits   Int      @default(0)
+
+  @@id([day, event, path, source])
+}
