@@ -15,23 +15,24 @@ function load(file, modules, env = {}) {
   vm.runInNewContext(outputText,{exports,require:id=>{assert.ok(id in modules,id);return modules[id]},process:{env},console});
   return exports;
 }
-function harness({globalCount=0,minuteCount=0,dayCount=0,remaining=50,active=0,dbError,envOverride,proposal=false}={}) {
+function harness({globalCount=0,minuteCount=0,dayCount=0,limit=50,remaining=50,active=0,dbError,envOverride,proposal=false}={}) {
   const env={AUTH_SECRET:'test-only',SCRAPE_GLOBAL_DAILY_LIMIT:envOverride};
   const Prisma={TransactionIsolationLevel:{Serializable:'Serializable'}};
   const rate=load('lib/security/rate-limit.ts',{'node:crypto':crypto,'@prisma/client':{Prisma},'@/lib/prisma':{}},env);
   const keys=[rate.validatedKey('scrape-org','org',30,60000),rate.validatedKey('scrape-org-day','org',100,86400000),rate.validatedKey('scrape-global-day','global',300,86400000)];
   const counters=new Map(keys.map((k,i)=>[k,[minuteCount,dayCount,globalCount][i]]));
+  let lastJob;
   let reserved=0,jobs=0,workers=0,proposalState='PENDING';
   const tx={
     securityRateEvent:{count:async({where})=>counters.get(where.key)||0,create:async({data})=>counters.set(data.key,(counters.get(data.key)||0)+1)},
-    organization:{findUnique:async()=>({leadLimit:50,leadsGenerated:50-remaining}),update:async({data})=>{reserved+=data.leadsGenerated.increment}},
+    organization:{findUnique:async()=>({leadLimit:limit,leadsGenerated:limit-remaining}),update:async({data})=>{reserved+=data.leadsGenerated.increment}},
     scrapeJob:{count:async()=>active,create:async({data})=>{
       // Model the actual existing SQL CHECK constraint, absent from previous tests.
       assert.ok(data.requestedCount>=1&&data.requestedCount<=10);
       assert.equal(data.reservedCount,data.requestedCount);
       assert.equal(data.status,'PENDING');
       if(dbError)throw dbError;
-      jobs++;return {...data,id:'job'};
+      lastJob=data; jobs++;return {...data,id:'job'};
     }},
     chatScrapeProposal:{findFirst:async()=>proposal?{status:proposalState,expiresAt:new Date(Date.now()+60000)}:null,
       updateMany:async()=>{proposalState='EXECUTING';return {count:1}},update:async()=>{proposalState='COMPLETED'}},
@@ -42,7 +43,7 @@ function harness({globalCount=0,minuteCount=0,dayCount=0,remaining=50,active=0,d
     try{return await fn(tx)}catch(e){counters.clear();for(const [k,v] of snapshot)counters.set(k,v);[reserved,jobs,proposalState]=before;throw e}
   }};
   const {startScrape}=load('lib/scrape/start-scrape.ts',{'next/server':{after:fn=>fn()},'@prisma/client':{Prisma},'@/lib/prisma':{prisma},'@/lib/usage':{getLeadUsage:async()=>({remaining:remaining-reserved})},'@/lib/security/rate-limit':rate,'@/lib/mock-scraper':{runMockScrapeJob:async()=>{workers++}},'@/lib/search-client':load('lib/search-client.ts',{})},env);
-  return {run:(count,keyword='dentist',location='Lahore')=>startScrape({userId:'user',organizationId:'org',keyword,location,count,...(proposal?{proposalId:'proposal'}:{})}),state:()=>({counts:keys.map(k=>counters.get(k)),reserved,jobs,workers,proposalState})};
+  return {lastJob:()=>lastJob,run:(count,keyword='dentist',location='Lahore')=>startScrape({userId:'user',organizationId:'org',keyword,location,count,...(proposal?{proposalId:'proposal'}:{})}),state:()=>({counts:keys.map(k=>counters.get(k)),reserved,jobs,workers,proposalState})};
 }
 test('manual scrape passes original 8-job threshold with database-compatible 10-lead reservation',async()=>{
   for(const globalCount of [8,100,299]){const h=harness({globalCount});await h.run();assert.deepEqual(h.state(),{counts:[1,1,globalCount+1],reserved:10,jobs:1,workers:1,proposalState:'PENDING'})}
@@ -84,4 +85,29 @@ test('both real routes retain safe diagnostics and original manual validation',(
 
 test('malformed manual and confirmed search are rejected before reservations or provider starts',async()=>{
   for(const proposal of [false,true]){const h=harness({proposal});const before=h.state();await assert.rejects(h.run(4,'d??...,>>','Islamabad'),e=>e.status===400&&e.code==='VALIDATION_FAILED');assert.deepEqual(h.state(),before);}
+});
+
+test('DG Khan manual searches use the full city with partial and reset allowances',async()=>{
+  const maps=load('lib/scrape/maps-input.ts',{});
+  for(const [remaining,expected] of [[14,10],[80,10],[4,4]]) {
+    for(const city of ['dgkhan','DG Khan','D.G. Khan','Dera Ghazi Khan']) {
+      const h=harness({limit:80,remaining});
+      await h.run(undefined,'Restaurants',city);
+      assert.equal(h.lastJob().location,'Dera Ghazi Khan');
+      assert.equal(maps.mapsInput(h.lastJob().keyword,h.lastJob().location,expected).locationQuery,'Dera Ghazi Khan');
+      assert.equal(h.state().reserved,expected);
+      assert.equal(h.state().workers,1);
+    }
+  }
+  const h=harness({limit:80,remaining:0});
+  await assert.rejects(h.run(undefined,'Restaurants','dgkhan'),{code:'LEAD_LIMIT_REACHED'});
+  assert.equal(h.state().jobs,0);
+  const {normalizeSearchCity}=load('lib/search-client.ts',{});
+  assert.equal(normalizeSearchCity('DG Khan Road, Multan'),'DG Khan Road, Multan');
+  assert.equal(normalizeSearchCity('dgkhan, PK'),'Dera Ghazi Khan, Pakistan');
+});
+test('provider failure distinguishes released reservations from limit errors',()=>{
+  const {jobFailureMessage}=load('lib/scrape/job-failure.ts',{});
+  assert.match(jobFailureMessage('FAILED','Provider search failed. Allowance released.'),/No leads were charged/);
+  assert.doesNotMatch(jobFailureMessage('FAILED','private error'),/private|allowance|charged/i);
 });

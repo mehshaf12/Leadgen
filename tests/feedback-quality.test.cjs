@@ -37,7 +37,7 @@ const runtime = {jsx,jsxs:jsx,Fragment:'Fragment'};
 const proxyNames = new Proxy({}, {get:(_,key)=>String(key)});
 const motion = new Proxy({}, {get:(_,key)=>`motion.${String(key)}`});
 function componentModules(h, extras={}) {
-  return {react:h.react,'react/jsx-runtime':runtime,'framer-motion':{motion,AnimatePresence:'AnimatePresence',useReducedMotion:()=>true},'lucide-react':proxyNames,'@/components/ui/button':{Button:'Button'},'@/components/ui/input':{Input:'Input'},'@/components/ui/label':{Label:'Label'},'@/components/ui/progress-ring':{ProgressRing:'ProgressRing'},...extras};
+  return {'@/components/city-options':{CityOptions:'CityOptions'},react:h.react,'react/jsx-runtime':runtime,'framer-motion':{motion,AnimatePresence:'AnimatePresence',useReducedMotion:()=>true},'lucide-react':proxyNames,'@/components/ui/button':{Button:'Button'},'@/components/ui/input':{Input:'Input'},'@/components/ui/label':{Label:'Label'},'@/components/ui/progress-ring':{ProgressRing:'ProgressRing'},...extras};
 }
 function nodes(tree,predicate,result=[]) {
   if(Array.isArray(tree)) {for(const child of tree)nodes(child,predicate,result);}
@@ -112,7 +112,7 @@ test('empty manual fields disable submission, show a hint, and never call the sc
 });
 test('valid manual search starts once, retries only status checks, then completes',async()=>{
   const calls=[];let gets=0;const f=manualFixture(async(url,init)=>{calls.push({url,init});if(init.method==='POST')return {response:{ok:true,status:202},body:{jobId:'job'}};gets++;if(gets===1)throw Error('network');return {response:{ok:true,status:200},body:{status:'COMPLETED',resultCount:10}};});
-  let tree=f.fill();assert.equal(find(tree,n=>n.type==='Button'&&n.props.type==='submit').props.disabled,false);tree.props.onSubmit(submitEvent);tree.props.onSubmit(submitEvent);await tick();tree=f.render();assert.equal(calls.filter(x=>x.init.method==='POST').length,1);assert.deepEqual(JSON.parse(calls[0].init.body),{location:'Austin',keyword:'Dentists'});assert.equal(find(tree,n=>n.type==='Button'&&n.props.type==='submit').props.disabled,true);f.timers.shift()();await tick();tree=f.render();assert.equal(f.completed,1);assert.match(textOf(tree),/Found\s+10\s+new leads/);assert.equal(calls.filter(x=>x.init.method==='POST').length,1);f.h.cleanup();
+  let tree=f.fill();assert.equal(find(tree,n=>n.type==='Button'&&n.props.type==='submit').props.disabled,false);tree.props.onSubmit(submitEvent);tree.props.onSubmit(submitEvent);await tick();tree=f.render();assert.equal(calls.filter(x=>x.init.method==='POST').length,1);assert.deepEqual(JSON.parse(calls[0].init.body),{location:'Austin',keyword:'Dentists',manual:true});assert.equal(find(tree,n=>n.type==='Button'&&n.props.type==='submit').props.disabled,true);f.timers.shift()();await tick();tree=f.render();assert.equal(f.completed,1);assert.match(textOf(tree),/Found\s+10\s+new leads/);assert.equal(calls.filter(x=>x.init.method==='POST').length,1);f.h.cleanup();
 });
 test('timed-out or uncertain manual POST displays recovery guidance without another paid request',async()=>{
   let calls=0;const f=manualFixture(async()=>{calls++;throw Error('timeout');});let tree=f.fill();tree.props.onSubmit(submitEvent);await tick();tree=f.render();assert.equal(calls,1);assert.match(textOf(find(tree,n=>n.props?.role==='alert')),/Check Recent activity/);assert.equal(find(tree,n=>n.type==='Button'&&n.props.type==='submit').props.disabled,false);f.h.cleanup();
@@ -246,3 +246,35 @@ test("The editor uses the latest offer, copies manual edits, prevents double sub
   h.cleanup();
 });
 
+
+test('signed-in shortcut creates one job on double submit and dashboard only polls it',async()=>{
+  const calls=[],paths=[],target={addEventListener(){},removeEventListener(){},dispatchEvent(){}};
+  const location={search:'',hash:'',pathname:'/dashboard',assign:x=>paths.push(x)};
+  const g={window:{...target,location,history:{replaceState(){location.hash=''}}},document:{...target,visibilityState:'visible'},sessionStorage:{getItem:()=>null,removeItem(){}},Event};
+  const searchJson=async(url,init)=>{
+    calls.push([url,init.method || 'GET']);
+    if(url==='/api/scrape')return {response:{ok:true,status:202},body:{jobId:'test_42'}};
+    if(url==='/api/usage')return {response:{ok:true},body:{used:76,limit:80,remaining:4,reached:false}};
+    return {response:{ok:true,status:200},body:{location:'Dera Ghazi Khan',keyword:'Dentists',status:'COMPLETED',resultCount:4}};
+  };
+  const api={...load('lib/search-client.ts'),searchJson};
+  const b=harness(),h=harness(),f=harness();
+  const {SearchBridge}=load('components/marketing/search-bridge.tsx',componentModules(b,{'next/navigation':{useRouter:()=>({push:location.assign})},'@/lib/search-client':api}),g);
+  const form=find(b.render(()=>SearchBridge({isAuthenticated:true})),n=>n.type==='form');
+  const submit={preventDefault(){},currentTarget:{reportValidity:()=>true,elements:{namedItem:k=>({value:k==='location'?'dgkhan':'Dentists'})}}};
+  await Promise.all([form.props.onSubmit(submit),form.props.onSubmit(submit)]);
+  assert.deepEqual(paths,['/dashboard#search-job=test_42']);
+  location.hash='#search-job=test_42';
+  const {ScrapeConsole}=load(D+'scrape-console.tsx',componentModules(h,{'next/link':{default:'Link'},'./ai-search-bar':{AiSearchBar:'AI'},'./new-scrape-form':{NewScrapeForm:'Manual'},'./recent-activity':{RecentActivity:'Recent'},'@/lib/search-client':api}),g);
+  let completed=0;
+  const render=()=>h.render(()=>ScrapeConsole({onComplete(){completed++},onActivityChange(){},refreshToken:0,recentJobs:[]}));
+  render();await tick();
+  const props=find(render(),n=>n.type==='Manual').props;
+  assert.equal(location.hash,'');
+  assert.equal(props.prefill.existingJob,'test_42');
+  const {NewScrapeForm}=load(D+'new-scrape-form.tsx',componentModules(f,{'@/components/site-analytics':{record(){}},'@/lib/search-client':api}),g);
+  f.render(()=>NewScrapeForm(props));await tick();f.render(()=>NewScrapeForm(props));
+  f.cleanup();h.cleanup();b.cleanup();
+  assert.equal(completed,1);
+  assert.deepEqual(calls.filter(([url])=>url.startsWith('/api/scrape')),[['/api/scrape','POST'],['/api/scrape/test_42','GET']]);
+});

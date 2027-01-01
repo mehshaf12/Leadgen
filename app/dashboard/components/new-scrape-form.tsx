@@ -1,5 +1,6 @@
 "use client";
 
+import { CityOptions } from "@/components/city-options";
 import { record } from "@/components/site-analytics";
 
 import { useEffect, useRef, useState } from "react";
@@ -12,12 +13,12 @@ import { Label } from "@/components/ui/label";
 import { ProgressRing } from "@/components/ui/progress-ring";
 import { manualSearchError, searchJson } from "@/lib/search-client";
 
-export interface ScrapePrefill {
+export type ScrapePrefill = {
   location: string;
   keyword: string;
   /** Increment this to fire a new prefill even if location/keyword repeat. */
   nonce: number;
-}
+} | { nonce: 0; existingJob: string };
 
 interface NewScrapeFormProps {
   onComplete: () => void;
@@ -59,6 +60,8 @@ const STATUS_MESSAGE_INTERVAL_MS = 5000;
 
 export function NewScrapeForm({ onComplete, prefill, draft, onStatusChange, disabled = false }: NewScrapeFormProps) {
   const reduceMotion = useReducedMotion();
+  const [query, setQuery] = useState("");
+  const [choices, setChoices] = useState<string[]>([]);
   const [location, setLocation] = useState("");
   const [keyword, setKeyword] = useState("");
   const [phase, setPhase] = useState<JobPhase>("idle");
@@ -78,7 +81,7 @@ export function NewScrapeForm({ onComplete, prefill, draft, onStatusChange, disa
     if (!draft) return;
     setLocation(draft.location);
     setKeyword(draft.keyword);
-    // A homepage demo is a draft, never an instruction to spend credits.
+    // A plain draft or query string must never spend credits.
   }, [draft]);
 
   useEffect(() => {
@@ -146,6 +149,8 @@ export function NewScrapeForm({ onComplete, prefill, draft, onStatusChange, disa
           if ([401, 403, 404].includes(response.status)) { unknown(); return; }
           throw new Error("Status unavailable");
         }
+        if (typeof job.location === "string") setLocation(job.location);
+        if (typeof job.keyword === "string") setKeyword(job.keyword);
         failures = 0;
         if (job.status === "COMPLETED") { finish("completed", undefined, job.resultCount); return; }
         if (job.status === "FAILED") { finish("failed", job.errorMessage ?? "Search failed. Try again."); return; }
@@ -159,10 +164,12 @@ export function NewScrapeForm({ onComplete, prefill, draft, onStatusChange, disa
     void poll();
   }
 
-  async function runScrape(targetLocation: string, targetKeyword: string) {
+  async function runScrape(targetLocation: string, targetKeyword: string, manual = false) {
     if (activeRun.current) return;
     setError(null);
     setResultCount(null);
+    setQuery("");
+    setChoices([]);
     const validation = manualSearchError(targetLocation, targetKeyword);
     if (validation) {
       setPhase("failed");
@@ -176,12 +183,13 @@ export function NewScrapeForm({ onComplete, prefill, draft, onStatusChange, disa
       const { response: res, body } = await searchJson("/api/scrape", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ location: targetLocation.trim(), keyword: targetKeyword.trim() }),
+        body: JSON.stringify({ location: targetLocation.trim(), keyword: targetKeyword.trim(), manual: manual || undefined }),
       }, 45_000, controller.signal);
       if (activeRun.current !== controller || controller.signal.aborted) return;
       if (!res.ok) {
         activeRun.current = null;
         setPhase("failed");
+        if (Array.isArray(body?.options)) setChoices(body.options);
         setError(
           body?.code === "LEAD_LIMIT_REACHED"
             ? "Your available lead allowance is exhausted or already reserved. Check your usage before trying again."
@@ -203,11 +211,20 @@ export function NewScrapeForm({ onComplete, prefill, draft, onStatusChange, disa
 
   function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
-    if (!disabled) void runScrape(location, keyword);
+    if (!disabled) void runScrape(location, keyword, true);
   }
 
   useEffect(() => {
-    if (!prefill || prefill.nonce === lastPrefillNonce.current) return;
+    if (!prefill || !("existingJob" in prefill) || activeRun.current) return;
+    const controller = new AbortController();
+    activeRun.current = controller;
+    setPhase("running");
+    pollJobStatus(prefill.existingJob, controller);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prefill]);
+
+  useEffect(() => {
+    if (!prefill || "existingJob" in prefill || prefill.nonce === lastPrefillNonce.current) return;
     lastPrefillNonce.current = prefill.nonce;
     setLocation(prefill.location);
     setKeyword(prefill.keyword);
@@ -232,13 +249,21 @@ export function NewScrapeForm({ onComplete, prefill, draft, onStatusChange, disa
               id="location"
               placeholder="e.g. Islamabad"
               value={location}
-              onChange={(e) => setLocation(e.target.value)}
+              autoComplete="off"
+              onKeyDown={e => { if (e.key === "Escape") setQuery(""); }}
+              onChange={e => {
+                setLocation(e.target.value); setQuery(e.target.value); setChoices([]);
+                if (phase === "failed") { setError(null); setPhase("idle"); }
+              }}
               maxLength={120}
               required
               disabled={isBusy || disabled}
               className="h-10 w-full min-w-0 pl-9 text-base sm:w-44 sm:text-sm"
             />
           </div>
+          {!isBusy && !disabled && <CityOptions query={query} options={choices} pick={city => {
+            setLocation(city); setChoices([]); setQuery(""); setError(null); setPhase("idle");
+          }} />}
         </div>
 
         <div className="flex min-w-0 flex-col gap-1.5">

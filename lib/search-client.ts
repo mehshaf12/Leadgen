@@ -37,3 +37,11 @@ export async function searchJson(url: string, init: RequestInit, timeoutMs: numb
     parent?.removeEventListener("abort", abort);
   }
 }
+
+// Expand only a complete city alias. Never rewrite a district or a street address.
+export function normalizeSearchCity(value: string) {
+  const city = value.trim();
+  const match = /^(?:d[. -]*g[. -]*khan|dera +ghazi +khan)(?:(?: *, *| +)(pk|pakistan))?$/i.exec(city);
+  if (!match) return city;
+  return match[1] ? "Dera Ghazi Khan, Pakistan" : "Dera Ghazi Khan";
+}

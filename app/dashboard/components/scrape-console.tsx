@@ -40,6 +40,14 @@ export function ScrapeConsole({ overviewOpen, toggleOverview, onComplete, onActi
   const [manualOpen, setManualOpen] = useState(false);
   const [draft, setDraft] = useState<{ location: string; keyword: string } | null>(null);
   useEffect(() => {
+    const job = /^#search-job=([a-zA-Z0-9_-]{1,128})$/.exec(window.location.hash);
+    if (job) {
+      setManualOpen(true);
+      setPrefill({ nonce: 0, existingJob: job[1] });
+      try { sessionStorage.removeItem("leadgen:search-draft"); } catch { /* Optional storage. */ }
+      window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+      return;
+    }
     const params = new URLSearchParams(window.location.search);
     let location = params.get("location") ?? "";
     let keyword = params.get("keyword") ?? "";

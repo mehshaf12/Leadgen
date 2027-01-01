@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getLeadUsage } from "@/lib/usage";
 import { enforceSecurityRateLimitInTx, SecurityRateLimitError } from "@/lib/security/rate-limit";
 import { runMockScrapeJob } from "@/lib/mock-scraper";
-import { manualSearchError } from "@/lib/search-client";
+import { manualSearchError, normalizeSearchCity } from "@/lib/search-client";
 
 export class ScrapeStartError extends Error {
   constructor(public status: number, public code: string, message: string) { super(message); }
@@ -54,7 +54,7 @@ export async function startScrape(args: { userId: string; organizationId: string
         if (!claimed.count) throw new ScrapeStartError(409, "ALREADY_USED", "This proposal is no longer available.");
       }
       await tx.organization.update({ where: { id: organizationId }, data: { leadsGenerated: { increment: count } } });
-      const created = await tx.scrapeJob.create({ data: { location, keyword, requestedCount: count, reservedCount: count, organizationId, createdById: userId, status: "PENDING" } });
+      const created = await tx.scrapeJob.create({ data: { location: normalizeSearchCity(location), keyword, requestedCount: count, reservedCount: count, organizationId, createdById: userId, status: "PENDING" } });
       if (proposalId) await tx.chatScrapeProposal.update({ where: { id: proposalId }, data: { jobId: created.id, status: "COMPLETED" } });
       return created;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, maxWait: 10000, timeout: 15000 });

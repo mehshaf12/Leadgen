@@ -117,7 +117,7 @@ test("Sample AI ranks callable leads and writes a different opener for each busi
 
 test("Custom city uses the dashboard GET form and preserves a trimmed draft for sign-in", () => {
   let draft;
-  const { SearchBridge } = load(marketing + "search-bridge.tsx", {}, "", {
+  const { SearchBridge } = load(marketing + "search-bridge.tsx", { "next/navigation": { useRouter:()=>({}) }, react: {useEffect(){},useRef:current=>({current}),useState:v=>[v,()=>{}]} }, "", {
     sessionStorage: { setItem(key, value) {
       assert.equal(key, "leadgen:search-draft");
       draft = JSON.parse(value);
